@@ -9,6 +9,7 @@ const AdminLogin = () => {
   const [show, setShow] = useState(false);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [help, setHelp] = useState(false);
 
   const submit = async (e) => {
     e.preventDefault();
@@ -44,6 +45,15 @@ const AdminLogin = () => {
           </div>
         </div>
         <button type="submit" className="btn btn-danger w-100" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        <div className="text-center mt-2">
+          <button type="button" className="btn btn-link btn-sm p-0" onClick={() => setHelp((h) => !h)} aria-expanded={help}>Forgot password?</button>
+        </div>
+        {help && (
+          <div className="alert alert-light border small mt-2 mb-0" data-testid="forgot-help">
+            Ask the site owner to add <code>ADMIN_RESET_CREDENTIALS=1</code> in Vercel → Settings → Environment Variables and redeploy.
+            The default login then works again — sign in and set a new password under <em>Update / Reset Password</em>, then remove the variable.
+          </div>
+        )}
         <div className="text-center mt-3"><Link to="/" className="small text-muted">← Back to website</Link></div>
       </form>
     </div>

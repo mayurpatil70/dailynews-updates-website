@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLanguage } from '../context/LanguageContext';
 
-/** EN / हिं toggle switch. English is the default language. */
+/** EN / हिं toggle switch. Hindi is the default language. */
 const LanguageToggle = ({ className = '' }) => {
   const { language, toggleLanguage, t } = useLanguage();
   const isHindi = language === 'hi';

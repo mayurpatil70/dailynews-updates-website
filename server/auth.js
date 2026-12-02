@@ -1,7 +1,7 @@
 // Admin authentication: HMAC-signed bearer tokens + scrypt password hashes.
 const crypto = require('crypto');
 
-const DEFAULT_USERNAME = process.env.ADMIN_USERNAME || 'Soarsamacharbypiyush2003';
+const DEFAULT_USERNAME = process.env.ADMIN_USERNAME || 'soarsamachar';
 const DEFAULT_PASSWORD = process.env.ADMIN_PASSWORD || 'Soarsamacharbypiyush2003';
 const TOKEN_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 
@@ -58,6 +58,8 @@ function safeEqual(a, b) {
 
 /** stored = settings.admin_credentials ({username, salt, hash}) or undefined → env/default creds */
 function checkCredentials(username, password, stored) {
+  // Emergency recovery: ADMIN_RESET_CREDENTIALS=1 ignores any password saved from the admin panel.
+  if (process.env.ADMIN_RESET_CREDENTIALS === '1') stored = null;
   if (stored && stored.username) {
     return safeEqual(username, stored.username) && verifyPassword(password, stored);
   }
@@ -65,3 +67,4 @@ function checkCredentials(username, password, stored) {
 }
 
 module.exports = { issueToken, verifyToken, hashPassword, checkCredentials, DEFAULT_USERNAME };
+

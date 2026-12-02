@@ -701,10 +701,32 @@ route('PUT', '/api/admin/password', async ({ db, body, user }) => {
   }
   const newUsername = String(body.newUsername || user.u).trim();
   const newPassword = String(body.newPassword || '');
-  if (newUsername.length < 3) throw bad('Username must be at least 3 characters');
-  if (newPassword.length < 6) throw bad('New password must be at least 6 characters');
-  await saveSetting(db, 'admin_credentials', { username: newUsername, ...auth.hashPassword(newPassword) });
+  if (!/^[A-Za-z0-9_.@-]{3,60}$/.test(newUsername)) throw bad('Username must be 3–60 characters (letters, numbers, _ . @ -)');
+  if (newPassword.length < 8) throw bad('New password must be at least 8 characters');
+  if (newPassword.length > 200) throw bad('New password is too long');
+  if (body.confirmPassword !== undefined && body.confirmPassword !== newPassword) throw bad('New passwords do not match');
+  await saveSetting(db, 'admin_credentials', { username: newUsername, ...auth.hashPassword(newPassword), updated_at: new Date().toISOString() });
   return { ok: true, username: newUsername };
+});
+
+// Reset login back to the default username/password (requires the current password).
+route('POST', '/api/admin/password/reset', async ({ db, body, user }) => {
+  const all = await loadSettings(db, { includePrivate: true });
+  if (!auth.checkCredentials(user.u, String(body.currentPassword || ''), all.admin_credentials)) {
+    throw bad('Current password is incorrect');
+  }
+  await db.query("DELETE FROM settings WHERE key = 'admin_credentials'");
+  return { ok: true, username: auth.DEFAULT_USERNAME };
+});
+
+route('GET', '/api/admin/account', async ({ db, user }) => {
+  const all = await loadSettings(db, { includePrivate: true });
+  const stored = all.admin_credentials;
+  return {
+    username: user.u,
+    usingDefault: !stored || !stored.username || process.env.ADMIN_RESET_CREDENTIALS === '1',
+    passwordUpdatedAt: (stored && stored.updated_at) || null,
+  };
 });
 
 route('GET', '/api/admin/stats', async ({ db }) => {

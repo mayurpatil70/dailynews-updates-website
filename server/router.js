@@ -250,6 +250,24 @@ const RESOURCES = {
       return data;
     },
   },
+  ads: {
+    table: 'ads',
+    order: 'sort_order ASC, id DESC',
+    fields: {
+      title_hi: 'text', title_en: 'text', image_url: 'image', link_url: 'text', ad_type: 'text', area: 'text',
+      advertiser: 'text', phone: 'text', placement: 'text', start_date: 'date', end_date: 'date', is_active: 'bool', sort_order: 'int',
+    },
+    async prepare(db, data, existing) {
+      const merged = { ...(existing || {}), ...data };
+      if (!merged.image_url) throw bad('Please upload the advertisement image');
+      if (!['area', 'paid'].includes(merged.ad_type || 'paid')) throw bad('Ad type must be area or paid');
+      if (!['popup', 'banner', 'both'].includes(merged.placement || 'both')) throw bad('Placement must be popup, banner or both');
+      if (data.link_url && !/^(https?:\/\/|tel:|\/)/.test(data.link_url)) throw bad('Link must start with https://, tel: or /');
+      if (merged.start_date && merged.end_date && merged.end_date < merged.start_date) throw bad('End date must be after start date');
+      if ('sort_order' in data && data.sort_order === null) data.sort_order = 0;
+      return data;
+    },
+  },
   quotes: {
     table: 'quotes',
     order: 'id DESC',
@@ -591,6 +609,66 @@ route('GET', '/api/episodes/:show/:slug', async ({ db, params }) => {
   return { episode: rows[0], show, more };
 });
 
+route('GET', '/api/ads', async ({ db }) => {
+  const settings = await loadSettings(db);
+  if (settings.adsEnabled === false) return [];
+  const today = U.istToday();
+  return db.query(
+    `SELECT id, title_hi, title_en, image_url, link_url, ad_type, area, advertiser, phone, placement, sort_order
+     FROM ads WHERE is_active = true AND (start_date = '' OR start_date <= $1) AND (end_date = '' OR end_date >= $1)
+     ORDER BY sort_order ASC, id DESC LIMIT 50`,
+    [today]
+  );
+});
+
+// Click tracking + redirect for ads
+route('GET', '/api/ads/:id/go', async ({ db, params }) => {
+  if (!/^\d+$/.test(params.id)) throw new HttpError(404, 'Not found');
+  const rows = await db.query('UPDATE ads SET clicks = clicks + 1 WHERE id = $1 RETURNING link_url, phone', [params.id]);
+  if (!rows.length) throw new HttpError(404, 'Not found');
+  let target = rows[0].link_url || (rows[0].phone ? `tel:${rows[0].phone.replace(/[^+\d]/g, '')}` : '/');
+  if (!/^(https?:\/\/|tel:|\/)/.test(target)) target = '/';
+  return { __raw: '', status: 302, headers: { Location: target, 'Cache-Control': 'no-store' } };
+});
+
+// Share page: Open Graph preview for WhatsApp/Facebook/X, then forwards readers to the article.
+route('GET', '/api/share/:slug', async ({ db, params, req }) => {
+  const key = decodeURIComponent(params.slug);
+  const rows = await db.query(
+    `SELECT slug, title_hi, title_en, summary_hi, summary_en, seo_title, seo_description, image_url, published_at
+     FROM articles WHERE (slug = $1 OR id::text = $1) AND is_published = true`,
+    [key]
+  );
+  const settings = await loadSettings(db);
+  const host = req.headers['x-forwarded-host'] || req.headers.host || '';
+  const base = (host ? `https://${host}` : settings.siteUrl || '').replace(/\/$/, '');
+  if (!rows.length) return { __raw: '', status: 302, headers: { Location: '/' } };
+  const a = rows[0];
+  const title = a.seo_title || a.title_hi || a.title_en;
+  const desc = a.seo_description || a.summary_hi || a.summary_en || settings.seoDescription;
+  const img = a.image_url ? (a.image_url.startsWith('http') ? a.image_url : base + a.image_url) : `${base}/logo.png`;
+  const url = `${base}/news/${encodeURIComponent(a.slug)}`;
+  const e = U.escapeXml;
+  const html = `<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>${e(title)} | Soar Samachar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="${e(desc)}">
+<link rel="canonical" href="${e(url)}">
+<meta property="og:type" content="article"><meta property="og:site_name" content="Soar Samachar">
+<meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(desc)}">
+<meta property="og:image" content="${e(img)}"><meta property="og:url" content="${e(url)}">
+<meta property="article:published_time" content="${e(new Date(a.published_at).toISOString())}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${e(title)}">
+<meta name="twitter:description" content="${e(desc)}"><meta name="twitter:image" content="${e(img)}">
+<meta http-equiv="refresh" content="0;url=${e(url)}"></head>
+<body><p><a href="${e(url)}">${e(title)}</a></p><script>location.replace(${JSON.stringify(url).replace(/</g, '\\u003c')})</script></body></html>`;
+  return { __raw: html, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } };
+});
+
+// Recent quotes for the "Thought of the Day" page
+route('GET', '/api/quotes', async ({ db }) => {
+  return db.query("SELECT id, text_hi, text_en, author_hi, author_en, show_on FROM quotes WHERE is_active = true ORDER BY id DESC LIMIT 60");
+});
+
 route('GET', '/api/videos', async ({ db }) => {
   const settings = await loadSettings(db);
   const manual = await db.query('SELECT * FROM videos WHERE is_active ORDER BY sort_order ASC, created_at DESC LIMIT 24');
@@ -742,9 +820,10 @@ route('GET', '/api/admin/stats', async ({ db }) => {
          count(*) FILTER (WHERE status='approved')::int AS approved FROM donors`),
     q('SELECT count(*)::int AS total, coalesce(sum(size),0)::bigint AS bytes FROM media'),
   ]);
+  const ads = await q('SELECT count(*)::int AS total, count(*) FILTER (WHERE is_active)::int AS active, coalesce(sum(clicks),0)::int AS clicks FROM ads');
   const byCategory = await db.query('SELECT category, count(*)::int AS n FROM articles GROUP BY category');
   const byDistrict = await db.query('SELECT district, count(*)::int AS n FROM articles WHERE district IS NOT NULL GROUP BY district');
-  return { articles: a, breaking: b, episodes: e, videos: v, quotes: qt, donors: d, media: { total: m.total, bytes: Number(m.bytes) }, byCategory, byDistrict };
+  return { articles: a, breaking: b, episodes: e, videos: v, quotes: qt, donors: d, media: { total: m.total, bytes: Number(m.bytes) }, ads, byCategory, byDistrict };
 });
 
 route('GET', '/api/admin/settings', async ({ db }) => loadSettings(db));
@@ -758,7 +837,7 @@ route('PUT', '/api/admin/settings', async ({ db, body }) => {
 route('POST', '/api/admin/upload', async ({ db, body }) => saveUpload(db, body), 201);
 
 route('GET', '/api/admin/backup', async ({ db }) => {
-  const tables = ['settings', 'articles', 'breaking_news', 'shows', 'episodes', 'videos', 'quotes', 'donors'];
+  const tables = ['settings', 'articles', 'breaking_news', 'shows', 'episodes', 'videos', 'quotes', 'donors', 'ads'];
   const out = { exported_at: new Date().toISOString(), tables: {} };
   for (const t of tables) {
     let rows = await db.query(`SELECT * FROM ${t}`);
@@ -841,7 +920,7 @@ async function handler(req, res) {
     await ensureSchema();
     const db = getDb();
     const result = await match.handler({ db, req, params, query, body, user });
-    if (result && result.__raw !== undefined) return send(res, 200, result.__raw, result.headers);
+    if (result && result.__raw !== undefined) return send(res, result.status || 200, result.__raw, result.headers);
     const headers = { 'Cache-Control': 'no-store' };
     if (method === 'GET' && !match.admin && pathname !== '/api/health') {
       headers['Cache-Control'] = 'public, max-age=0, s-maxage=30, stale-while-revalidate=60';

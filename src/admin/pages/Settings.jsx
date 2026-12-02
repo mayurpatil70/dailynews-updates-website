@@ -40,6 +40,17 @@ const GROUPS = [
       { key: 'showWeather', label: 'Show weather section', type: 'bool', width: 'col-md-6' },
       { key: 'showQuote', label: 'Show "Thought of the Day"', type: 'bool', width: 'col-md-6' },
       { key: 'showBloodDonors', label: 'Show Blood Donor Initiative highlight', type: 'bool', width: 'col-md-6' },
+      { key: 'showLatest', label: 'Show "ताज़ा प्रकाशित" (Latest Published) section', type: 'bool', width: 'col-md-6' },
+    ],
+  },
+  {
+    title: 'Advertisement', icon: 'bi-megaphone-fill', fields: [
+      { key: 'adsEnabled', label: 'Show advertisements on the website', type: 'bool', width: 'col-md-4' },
+      { key: 'adPopupEnabled', label: 'Show popup ad when opening a story / section', type: 'bool', width: 'col-md-4' },
+      { key: 'adPopupSeconds', label: 'Popup duration (seconds)', type: 'number', width: 'col-md-4' },
+      { key: 'adPhone', label: 'Advertisement contact number', width: 'col-md-4' },
+      { key: 'adContactHi', label: 'Advertisement text – Hindi', width: 'col-md-8' },
+      { key: 'adContactEn', label: 'Advertisement text – English', width: 'col-md-12' },
     ],
   },
   {

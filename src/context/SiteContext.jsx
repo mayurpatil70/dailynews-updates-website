@@ -15,6 +15,13 @@ export const FALLBACK_SETTINGS = {
   showBloodDonors: true,
   showWeather: true,
   showQuote: true,
+  showLatest: true,
+  adsEnabled: true,
+  adPopupEnabled: true,
+  adPopupSeconds: '5',
+  adPhone: '+91 93899 25581',
+  adContactHi: 'अपने क्षेत्र की खबरें तथा उचित दरों में विज्ञापन ( प्रचार ) हेतु सम्पर्क करें',
+  adContactEn: 'For news from your area and advertising (promotion) at reasonable rates, contact',
 };
 
 /** Loads site-wide data (settings, breaking news, shows, quote of the day) once per page load. */

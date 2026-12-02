@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
 
-const ShareButtons = ({ title }) => {
+const ShareButtons = ({ title, shareUrl }) => {
   const { t } = useLanguage();
   const [copied, setCopied] = useState(false);
-  const url = typeof window !== 'undefined' ? window.location.href : '';
+  const url = shareUrl || (typeof window !== 'undefined' ? window.location.href : '');
   const enc = encodeURIComponent;
   const copy = async () => {
     try {

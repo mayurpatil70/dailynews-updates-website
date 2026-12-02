@@ -2,7 +2,7 @@
 const { getDb } = require('./db');
 const seed = require('./seed');
 
-const SCHEMA_VERSION = '2';
+const SCHEMA_VERSION = '3';
 
 const DDL = [
   `CREATE TABLE IF NOT EXISTS settings (
@@ -135,6 +135,26 @@ const DDL = [
   `ALTER TABLE articles ADD COLUMN IF NOT EXISTS author_hi TEXT NOT NULL DEFAULT 'सोर समाचार डेस्क'`,
   `ALTER TABLE articles ADD COLUMN IF NOT EXISTS author_en TEXT NOT NULL DEFAULT 'Soar Samachar Desk'`,
   `ALTER TABLE donors ADD COLUMN IF NOT EXISTS extra JSONB NOT NULL DEFAULT '{}'::jsonb`,
+  // v3: advertisements (area + paid ads, popup and/or banner)
+  `CREATE TABLE IF NOT EXISTS ads (
+     id SERIAL PRIMARY KEY,
+     title_hi TEXT NOT NULL DEFAULT '',
+     title_en TEXT NOT NULL DEFAULT '',
+     image_url TEXT NOT NULL DEFAULT '',
+     link_url TEXT NOT NULL DEFAULT '',
+     ad_type TEXT NOT NULL DEFAULT 'paid',
+     area TEXT NOT NULL DEFAULT '',
+     advertiser TEXT NOT NULL DEFAULT '',
+     phone TEXT NOT NULL DEFAULT '',
+     placement TEXT NOT NULL DEFAULT 'both',
+     start_date TEXT NOT NULL DEFAULT '',
+     end_date TEXT NOT NULL DEFAULT '',
+     is_active BOOLEAN NOT NULL DEFAULT true,
+     sort_order INTEGER NOT NULL DEFAULT 0,
+     clicks INTEGER NOT NULL DEFAULT 0,
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
 ];
 
 let ready = null;

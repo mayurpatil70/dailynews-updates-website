@@ -10,7 +10,7 @@ import SafeImage from '../components/common/SafeImage';
 import SectionHeader from '../components/SectionHeader';
 import ShareButtons from '../components/ShareButtons';
 import WeatherWidget from '../components/WeatherWidget';
-import QuoteWidget from '../components/QuoteWidget';
+import AdBanner from '../components/ads/AdBanner';
 import { ErrorState, Loader, NotFound } from '../components/common/States';
 
 const NewsDetailPage = () => {
@@ -88,7 +88,8 @@ const NewsDetailPage = () => {
               {article.tags.map((tg) => <Link key={tg} to={`/search?q=${encodeURIComponent(tg)}`} className="tag">#{tg}</Link>)}
             </div>
           )}
-          <ShareButtons title={title} />
+          <ShareButtons title={title} shareUrl={`${window.location.origin}/api/share/${encodeURIComponent(article.slug)}`} />
+          <div className="my-4"><AdBanner slot="article-bottom" /></div>
 
           {data.related.length > 0 && (
             <section className="mt-5">
@@ -101,8 +102,8 @@ const NewsDetailPage = () => {
         </article>
         <aside className="col-lg-4">
           <div className="sidebar-sticky d-flex flex-column gap-3">
+            <AdBanner slot="article-side" variant="tall" />
             <WeatherWidget />
-            <QuoteWidget />
           </div>
         </aside>
       </div>

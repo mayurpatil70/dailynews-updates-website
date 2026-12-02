@@ -1,116 +1,58 @@
-import React, { useEffect } from 'react';
-import { NavLink, Link, useNavigate, Outlet } from 'react-router-dom';
-import { useLanguage } from '../context/LanguageContext';
+import React, { useEffect, useState } from 'react';
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom';
+import { useAdmin } from './AdminContext';
 import { useTheme } from '../context/ThemeContext';
 
+const NAV = [
+  { to: '/admin', end: true, icon: 'bi-speedometer2', label: 'Dashboard' },
+  { to: '/admin/articles', icon: 'bi-newspaper', label: 'News Articles' },
+  { to: '/admin/breaking', icon: 'bi-lightning-charge-fill', label: 'Breaking News' },
+  { to: '/admin/shows', icon: 'bi-collection-play-fill', label: 'Soar Special Shows' },
+  { to: '/admin/episodes', icon: 'bi-play-btn-fill', label: 'Episodes' },
+  { to: '/admin/videos', icon: 'bi-youtube', label: 'YouTube Videos' },
+  { to: '/admin/quotes', icon: 'bi-chat-quote-fill', label: 'Daily Quotes' },
+  { to: '/admin/donors', icon: 'bi-droplet-fill', label: 'Blood Donors' },
+  { to: '/admin/donor-form', icon: 'bi-ui-checks', label: 'Donor Form Builder' },
+  { to: '/admin/settings', icon: 'bi-gear-fill', label: 'Site Settings' },
+  { to: '/admin/account', icon: 'bi-person-gear', label: 'Account & Backup' },
+];
+
 const AdminLayout = () => {
-  const navigate = useNavigate();
-  const { language, toggleLanguage, t } = useLanguage();
+  const { user, logout } = useAdmin();
   const { theme, toggleTheme } = useTheme();
-
-  const isAuth = localStorage.getItem('newsadda-admin-auth') === 'true';
-
-  useEffect(() => {
-    if (!isAuth) {
-      navigate('/admin/login');
-    }
-  }, [isAuth, navigate]);
-
-  if (!isAuth) return null;
-
-  const handleLogout = () => {
-    localStorage.removeItem('newsadda-admin-auth');
-    localStorage.removeItem('newsadda-admin-user');
-    navigate('/admin/login');
-  };
+  const [open, setOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname]);
 
   return (
-    <div className="admin-wrapper d-flex flex-column min-vh-100 bg-body">
-      {/* Admin Top Navbar */}
-      <nav className="navbar navbar-expand navbar-dark bg-dark px-3 py-2 border-bottom border-secondary">
-        <div className="container-fluid">
-          <Link to="/admin" className="navbar-brand fw-bold d-flex align-items-center gap-2">
-            <img src="/logo.png" alt="Soar Samachar 3D Logo" style={{ width: '32px', height: '32px', borderRadius: '50%', objectFit: 'cover', border: '1.5px solid #d4af37' }} />
-            <span className="badge bg-danger">ADMIN</span>
-            <span className="fs-5">Soar Samachar</span>
-          </Link>
-
-          <div className="d-flex align-items-center gap-3">
-            <Link to="/" className="btn btn-sm btn-outline-light d-none d-sm-inline-flex align-items-center gap-1">
-              <i className="bi bi-box-arrow-up-right"></i>
-              <span>{t('admin_viewLive')}</span>
-            </Link>
-
-            <button
-              onClick={toggleLanguage}
-              className="btn btn-sm btn-outline-danger py-0 px-2 fw-bold text-white"
-              title="Toggle Language"
-            >
-              {language === 'hi' ? '🇮🇳 हिन्दी' : '🇬🇧 EN'}
-            </button>
-
-            <button
-              onClick={toggleTheme}
-              className="btn btn-sm btn-outline-secondary py-0 px-2"
-              title="Toggle Theme"
-            >
-              {theme === 'dark' ? (
-                <i className="bi bi-sun-fill text-warning"></i>
-              ) : (
-                <i className="bi bi-moon-stars-fill text-light"></i>
-              )}
-            </button>
-
-            <div className="d-flex align-items-center gap-2 text-light small border-start ps-3 border-secondary">
-              <i className="bi bi-person-circle fs-5 text-danger"></i>
-              <span className="d-none d-md-inline">संपादक (Admin)</span>
-              <button
-                onClick={handleLogout}
-                className="btn btn-sm btn-danger ms-2"
-                title="Logout"
-              >
-                <i className="bi bi-power me-1"></i> {t('admin_logout')}
-              </button>
-            </div>
-          </div>
+    <div className="admin-shell">
+      <aside className={`admin-side ${open ? 'open' : ''}`}>
+        <Link to="/admin" className="admin-brand">
+          <img src="/logo.png" alt="" width="36" height="36" />
+          <span>Soar Samachar<small>Admin CMS</small></span>
+        </Link>
+        <nav className="admin-nav">
+          {NAV.map((n) => (
+            <NavLink key={n.to} to={n.to} end={n.end} className="admin-nav-link">
+              <i className={`bi ${n.icon}`}></i>{n.label}
+            </NavLink>
+          ))}
+        </nav>
+        <div className="admin-side-foot">
+          <a href="/" target="_blank" rel="noreferrer" className="admin-nav-link"><i className="bi bi-box-arrow-up-right"></i>View website</a>
+          <button type="button" className="admin-nav-link w-100 border-0 bg-transparent text-start" onClick={logout} data-testid="admin-logout"><i className="bi bi-box-arrow-left"></i>Logout</button>
         </div>
-      </nav>
-
-      {/* Admin Main Layout with Sidebar */}
-      <div className="container-fluid flex-grow-1">
-        <div className="row">
-          {/* Sidebar */}
-          <div className="col-md-3 col-lg-2 p-0 bg-dark admin-sidebar border-end border-secondary">
-            <div className="d-flex flex-column gap-1 pt-3">
-              <NavLink to="/admin" end className="admin-nav-item">
-                <i className="bi bi-speedometer2"></i>
-                <span>{t('admin_dashboard')}</span>
-              </NavLink>
-
-              <NavLink to="/admin/add" className="admin-nav-item">
-                <i className="bi bi-plus-square-fill text-danger"></i>
-                <span>{t('admin_addNews')}</span>
-              </NavLink>
-
-              <NavLink to="/admin/manage" className="admin-nav-item">
-                <i className="bi bi-card-checklist"></i>
-                <span>{t('admin_manageNews')}</span>
-              </NavLink>
-
-              <hr className="border-secondary my-3" />
-
-              <Link to="/" className="admin-nav-item text-secondary">
-                <i className="bi bi-house-door"></i>
-                <span>मुख्य वेबसाइट देखें</span>
-              </Link>
-            </div>
-          </div>
-
-          {/* Main Content Area */}
-          <div className="col-md-9 col-lg-10 p-4">
-            <Outlet />
-          </div>
-        </div>
+      </aside>
+      {open && <div className="admin-backdrop" onClick={() => setOpen(false)} aria-hidden="true"></div>}
+      <div className="admin-main">
+        <header className="admin-top">
+          <button type="button" className="btn btn-sm btn-outline-secondary d-lg-none" onClick={() => setOpen(true)} aria-label="Open menu"><i className="bi bi-list"></i></button>
+          <span className="small text-muted ms-auto"><i className="bi bi-person-circle me-1"></i>{user?.username} · super admin</span>
+          <button type="button" className="btn btn-sm btn-outline-secondary" onClick={toggleTheme} aria-label="Toggle theme"><i className={`bi ${theme === 'dark' ? 'bi-sun' : 'bi-moon'}`}></i></button>
+        </header>
+        <main className="admin-content">
+          <Outlet />
+        </main>
       </div>
     </div>
   );

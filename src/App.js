@@ -1,120 +1,89 @@
-import React, { useState } from 'react';
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
-import LoadingBar from 'react-top-loading-bar';
-
-// Context Providers
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
-import { NewsProvider } from './context/NewsContext';
-
-// Components
+import { SiteProvider } from './context/SiteContext';
 import TopBar from './components/Header/TopBar';
 import Navbar from './components/Header/Navbar';
-import FloatingBreakingNews from './components/FloatingBreakingNews';
 import Footer from './components/Footer/Footer';
-
-// Pages
 import HomePage from './pages/HomePage';
+import ListingPage from './pages/ListingPage';
 import NewsDetailPage from './pages/NewsDetailPage';
-import CategoryPage from './pages/CategoryPage';
+import { EpisodePage, ShowPage, SoarSpecialPage } from './pages/SoarSpecialPages';
+import BloodDonorsPage from './pages/BloodDonorsPage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
 import { PrivacyPolicyPage, TermsPage } from './pages/StaticPages';
-
-// Admin Components
-import AdminLayout from './admin/AdminLayout';
-import AdminLogin from './admin/AdminLogin';
-import AdminDashboard from './admin/AdminDashboard';
-import AddNews from './admin/AddNews';
-import ManageNews from './admin/ManageNews';
-
-// Style
+import { Loader, NotFound } from './components/common/States';
 import './App.css';
 
-// Wrapper to conditionally render Public Header/Footer vs Admin
-const AppContent = () => {
-  const [progress, setProgress] = useState(0);
-  const location = useLocation();
+const AdminApp = lazy(() => import('./admin/AdminApp'));
 
-  const isAdminRoute = location.pathname.startsWith('/admin');
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+};
 
+const PublicLayout = ({ children }) => (
+  <>
+    <a href="#main" className="skip-link">Skip to content</a>
+    <TopBar />
+    <Navbar />
+    <main id="main" className="site-main">{children}</main>
+    <Footer />
+  </>
+);
+
+export const AppRoutes = () => {
+  const { pathname } = useLocation();
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return (
+      <Suspense fallback={<Loader />}>
+        <AdminApp />
+      </Suspense>
+    );
+  }
   return (
-    <>
-      <LoadingBar
-        height={3}
-        color="#dc3545"
-        progress={progress}
-        onLoaderFinished={() => setProgress(0)}
-      />
-
-      {/* Render Public TopBar and Exact Red Navbar */}
-      {!isAdminRoute && (
-        <>
-          <TopBar />
-          <Navbar />
-        </>
-      )}
-
-      {/* Main Routes */}
-      <main className="main-site-content">
-        <Routes>
-          {/* Public Home & Reader */}
-          <Route path="/" element={<HomePage />} />
-          <Route path="/news/:id" element={<NewsDetailPage />} />
-
-          {/* Dynamic Category Page */}
-          <Route path="/category/:slug" element={<CategoryPage />} />
-
-          {/* Legacy / Direct Category Routes for seamless compatibility */}
-          <Route path="/general" element={<CategoryPage />} />
-          <Route path="/business" element={<CategoryPage />} />
-          <Route path="/entertainment" element={<CategoryPage />} />
-          <Route path="/health" element={<CategoryPage />} />
-          <Route path="/sports" element={<CategoryPage />} />
-          <Route path="/science" element={<CategoryPage />} />
-          <Route path="/technology" element={<CategoryPage />} />
-
-          {/* Static Pages */}
-          <Route path="/about-us" element={<AboutPage />} />
-          <Route path="/contact-us" element={<ContactPage />} />
-          <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
-          <Route path="/terms-conditions" element={<TermsPage />} />
-          <Route path="/disclaimer" element={<TermsPage />} />
-
-          {/* Admin Routes */}
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin" element={<AdminLayout />}>
-            <Route index element={<AdminDashboard />} />
-            <Route path="add" element={<AddNews />} />
-            <Route path="manage" element={<ManageNews />} />
-          </Route>
-
-          {/* Fallback to Home */}
-          <Route path="*" element={<HomePage />} />
-        </Routes>
-      </main>
-
-      {/* Floating Breaking News in Red Color */}
-      {!isAdminRoute && <FloatingBreakingNews />}
-
-      {/* Render Public Footer if not on Admin Portal */}
-      {!isAdminRoute && <Footer />}
-    </>
+    <PublicLayout>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/news/:slug" element={<NewsDetailPage />} />
+        <Route path="/category/uttarakhand" element={<Navigate to="/uttarakhand" replace />} />
+        <Route path="/category/pithoragarh" element={<Navigate to="/pithoragarh" replace />} />
+        <Route path="/category/:slug" element={<ListingPage mode="category" />} />
+        <Route path="/uttarakhand" element={<ListingPage mode="uttarakhand" />} />
+        <Route path="/uttarakhand/:district" element={<ListingPage mode="district" />} />
+        <Route path="/pithoragarh" element={<ListingPage mode="pithoragarh" />} />
+        <Route path="/search" element={<ListingPage mode="search" />} />
+        <Route path="/soar-special" element={<SoarSpecialPage />} />
+        <Route path="/soar-special/:show" element={<ShowPage />} />
+        <Route path="/soar-special/:show/:slug" element={<EpisodePage />} />
+        <Route path="/blood-donors" element={<BloodDonorsPage />} />
+        <Route path="/blood-donors/:group" element={<BloodDonorsPage />} />
+        <Route path="/about-us" element={<AboutPage />} />
+        <Route path="/contact-us" element={<ContactPage />} />
+        <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
+        <Route path="/terms-conditions" element={<TermsPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </PublicLayout>
   );
 };
 
-const App = () => {
-  return (
-    <ThemeProvider>
-      <LanguageProvider>
-        <NewsProvider>
-          <BrowserRouter>
-            <AppContent />
-          </BrowserRouter>
-        </NewsProvider>
-      </LanguageProvider>
-    </ThemeProvider>
-  );
-};
+const App = () => (
+  <ThemeProvider>
+    <LanguageProvider>
+      <SiteProvider>
+        <BrowserRouter>
+          <ScrollToTop />
+          <AppRoutes />
+        </BrowserRouter>
+      </SiteProvider>
+    </LanguageProvider>
+  </ThemeProvider>
+);
 
 export default App;

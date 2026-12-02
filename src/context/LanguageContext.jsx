@@ -1,251 +1,380 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-const LanguageContext = createContext();
+const LanguageContext = createContext(null);
+
+export const LANG_STORAGE_KEY = 'soar-lang';
+export const DEFAULT_LANGUAGE = 'en';
 
 export const translations = {
-  hi: {
-    // Brand & Header
-    siteTitle: 'Soar Samachar',
-    tagline: 'खबर वही - जो सही',
-    subTagline: 'पिथौरागढ़ | उत्तराखण्ड',
-    newsBuzz: 'न्यूज़ बज़',
-    breakingNews: 'ब्रेकिंग न्यूज़',
-    weatherCity: 'पिथौरागढ़',
-    searchPlaceholder: 'खबरें खोजें...',
-    searchBtn: 'खोजें',
-    darkMode: 'डार्क मोड',
-    lightMode: 'लाइट मोड',
-    adminLogin: 'एडमिन लॉगिन',
-    adminDashboard: 'एडमिन पैनल',
-
-    // Navigation Categories
-    nav_home: 'होम',
-    nav_news360: 'न्यूज़ 360',
-    nav_growthStory: 'Growth स्टोरी',
-    nav_politics: 'PURE पॉलिटिक्स',
-    nav_addaSpecial: 'Soar स्पेशल',
-    nav_yourColumn: 'Your कॉलम',
-    nav_explainer: 'एक्सप्लेनर',
-    nav_more: 'अन्य श्रेणियां',
-    nav_health: 'हेल्थ',
-    nav_education: 'शिक्षा',
-    nav_vidhayak: 'विधायक ट्रैकर',
-    nav_sports: 'खेल',
-    nav_entertainment: 'मनोरंजन',
-    nav_world: 'विदेश',
-    nav_viral: 'वायरल',
-    nav_environment: 'पर्यावरण',
-    nav_state: 'राज्य / उत्तराखंड',
-    nav_tech: 'टेक्नोलॉजी',
-
-    // Sections & Titles
-    topHeadlines: 'प्रमुख सुर्खियां',
-    latestNews: 'ताज़ा ख़बरें',
-    trendingNow: 'ट्रेंडिंग न्यूज़',
-    featuredStory: 'खास रिपोर्ट',
-    categoryStories: 'श्रेणी की ख़बरें',
-    popularPosts: 'सर्वाधिक पढ़ी गई',
-    readMore: 'पूरी खबर पढ़ें',
-    publishedOn: 'प्रकाशित:',
-    byAuthor: 'लेखक:',
-    share: 'शेयर करें',
-    relatedNews: 'संबंधित ख़बरें',
-    noNewsFound: 'इस श्रेणी में कोई खबर नहीं मिली।',
-    backToHome: 'होम पेज पर वापस जाएं',
-    filterByLanguage: 'भाषा अनुसार फ़िल्टर',
-    allLanguages: 'सभी भाषाएँ',
-    onlyHindi: 'केवल हिन्दी',
-    onlyEnglish: 'Only English',
-
-    // Footer & Static Pages
-    aboutUs: 'हमारे बारे में',
-    contactUs: 'संपर्क करें',
-    privacyPolicy: 'गोपनीयता नीति',
-    termsConditions: 'नियम और शर्तें',
-    disclaimer: 'अस्वीकरण',
-    quickLinks: 'महत्वपूर्ण लिंक्स',
-    categories: 'श्रेणियां',
-    followUs: 'हमें फॉलो करें',
-    newsletterTitle: 'न्यूज़लेटर सब्सक्राइब करें',
-    newsletterSub: 'ताज़ा समाचार और विशेष विश्लेषण सीधे अपने इनबॉक्स में पाएं।',
-    subscribeBtn: 'सब्सक्राइब',
-    copyrightText: '© 2026 Soar Samachar (सोर समाचार). सर्वाधिकार सुरक्षित। केवल खबर, कोई एजेंडा नहीं।',
-
-    // Admin UI
-    admin_title: 'सोर समाचार - एडमिन पोर्टल',
-    admin_subtitle: 'समाचार जोड़ें, संपादित करें और प्रबंधित करें',
-    admin_addNews: 'नया समाचार जोड़ें',
-    admin_manageNews: 'समाचार प्रबंधित करें',
-    admin_dashboard: 'डैशबोर्ड',
-    admin_logout: 'लॉगआउट',
-    admin_totalArticles: 'कुल लेख',
-    admin_breakingCount: 'ब्रेकिंग न्यूज़',
-    admin_featuredCount: 'फीचर्ड खबरें',
-    admin_categoriesCount: 'सक्रिय श्रेणियां',
-    admin_formTitle: 'शीर्षक (Title)',
-    admin_formCategory: 'श्रेणी (Category)',
-    admin_formLang: 'भाषा (Language)',
-    admin_formAuthor: 'लेखक का नाम (Author)',
-    admin_formImageUrl: 'छवि URL (Image URL)',
-    admin_formSummary: 'संक्षिप्त विवरण (Summary)',
-    admin_formContent: 'पूर्ण समाचार सामग्री (Full Article Content)',
-    admin_formBreaking: 'ब्रेकिंग न्यूज़ में दिखाएं (Show in Breaking News Ticker)',
-    admin_formFeatured: 'मुख्य फीचर्ड में दिखाएं (Hero / Featured Story)',
-    admin_formTags: 'टैग्स (Tags - अल्पविराम से अलग करें)',
-    admin_submitBtn: 'समाचार प्रकाशित करें',
-    admin_updateBtn: 'समाचार अपडेट करें',
-    admin_cancelBtn: 'रद्द करें',
-    admin_editAction: 'संपादित करें',
-    admin_deleteAction: 'हटाएं',
-    admin_viewLive: 'लाइव वेबसाइट देखें',
-    admin_confirmDelete: 'क्या आप वाकई इस समाचार को हटाना चाहते हैं?',
-    admin_saveSuccess: 'समाचार सफलतापूर्वक सहेजा गया!',
-    admin_updateSuccess: 'समाचार सफलतापूर्वक अपडेट हुआ!',
-    admin_deleteSuccess: 'समाचार हटा दिया गया!',
-  },
   en: {
-    // Brand & Header
-    siteTitle: 'Soar Samachar',
-    tagline: 'Khabar Wahi - Jo Sahi',
-    subTagline: 'Pithoragarh | Uttarakhand',
-    newsBuzz: 'News Buzz',
+    siteName: 'Soar Samachar',
     breakingNews: 'Breaking News',
-    weatherCity: 'Pithoragarh',
     searchPlaceholder: 'Search news...',
-    searchBtn: 'Search',
-    darkMode: 'Dark Mode',
-    lightMode: 'Light Mode',
-    adminLogin: 'Admin Login',
-    adminDashboard: 'Admin Portal',
+    search: 'Search',
+    darkMode: 'Dark mode',
+    lightMode: 'Light mode',
+    switchLanguage: 'Switch language',
+    menu: 'Menu',
+    close: 'Close',
 
-    // Navigation Categories
     nav_home: 'Home',
-    nav_news360: 'News 360',
-    nav_growthStory: 'Growth Story',
-    nav_politics: 'Pure Politics',
-    nav_addaSpecial: 'Soar Special',
-    nav_yourColumn: 'Your Column',
+    nav_national: 'National',
+    nav_uttarakhand: 'Uttarakhand',
+    nav_pithoragarh: 'Pithoragarh',
+    nav_aapkiKalam: 'Your Pen',
     nav_explainer: 'Explainer',
-    nav_more: 'More Categories',
-    nav_health: 'Health',
-    nav_education: 'Education',
-    nav_vidhayak: 'MLA Tracker',
-    nav_sports: 'Sports',
-    nav_entertainment: 'Entertainment',
-    nav_world: 'World',
-    nav_viral: 'Viral',
-    nav_environment: 'Environment',
-    nav_state: 'State / Uttarakhand',
-    nav_tech: 'Technology',
+    nav_soarSpecial: 'Soar Special',
+    nav_bloodDonors: 'Blood Donors',
+    allUttarakhand: 'All Uttarakhand News',
+    allShows: 'All Soar Special Shows',
+    districts: 'Districts',
 
-    // Sections & Titles
-    topHeadlines: 'Top Headlines',
-    latestNews: 'Latest Stories',
-    trendingNow: 'Trending News',
-    featuredStory: 'Special Spotlight',
-    categoryStories: 'Category Stories',
-    popularPosts: 'Most Read',
-    readMore: 'Read Full Story',
-    publishedOn: 'Published:',
-    byAuthor: 'By:',
+    topStories: 'Top Stories',
+    latestNews: 'Latest News',
+    uttarakhandNews: 'Uttarakhand News',
+    pithoragarhNews: 'Pithoragarh News',
+    nationalNews: 'National News',
+    trending: 'Trending',
+    mostRead: 'Most Read',
+    viewAll: 'View All',
+    readMore: 'Read more',
+    readStory: 'Read story',
+    readFullStory: 'Read full story',
+    relatedNews: 'Related News',
     share: 'Share',
-    relatedNews: 'Related Stories',
-    noNewsFound: 'No news found in this category.',
-    backToHome: 'Return to Home',
-    filterByLanguage: 'Filter by Language',
-    allLanguages: 'All Languages',
-    onlyHindi: 'केवल हिन्दी',
-    onlyEnglish: 'English Only',
+    linkCopied: 'Link copied!',
+    by: 'By',
+    published: 'Published',
+    updated: 'Updated',
+    views: 'views',
+    noNews: 'No news has been published here yet.',
+    loading: 'Loading...',
+    loadMore: 'Load more',
+    error: 'Something went wrong. Please try again.',
+    retry: 'Retry',
+    notFound: 'Page not found',
+    notFoundText: 'The page you are looking for does not exist or has been moved.',
+    backHome: 'Back to Home',
+    searchResults: 'Search results for',
+    newsForDate: 'News for',
+    clearFilter: 'Clear filter',
+    allNews: 'All News',
+    browseDistricts: 'Browse by district',
+    districtNews: 'News from {district}',
+    stories: 'stories',
 
-    // Footer & Static Pages
+    soarSpecialTitle: 'Soar Special',
+    soarSpecialSub: 'Our YouTube shows — watch the episode and read the full story',
+    latestEpisodes: 'Latest Episodes',
+    episodes: 'Episodes',
+    episode: 'Episode',
+    allEpisodes: 'All Episodes',
+    watchOnYoutube: 'Watch on YouTube',
+    watchEpisode: 'Watch episode',
+    episodeStory: 'Episode Story',
+    moreEpisodes: 'More Episodes',
+    noEpisodes: 'New episodes are coming soon. Stay tuned!',
+    exploreShow: 'Explore show',
+
+    weatherTitle: 'Weather',
+    feelsLike: 'Feels like',
+    humidity: 'Humidity',
+    wind: 'Wind',
+    rainChance: 'Chance of rain',
+    sunrise: 'Sunrise',
+    sunset: 'Sunset',
+    today: 'Today',
+    updatedAt: 'Updated',
+    weatherError: 'Weather is unavailable right now.',
+    autoUpdates: 'Auto-updates every 15 minutes',
+
+    quoteTitle: 'Thought of the Day',
+
+    bloodTitle: 'Blood Donor Initiative',
+    bloodDirectoryTitle: 'Find Blood Donors – Blood Donor Directory',
+    bloodDirectorySub: 'Find a blood donor in an emergency. Choose your district and blood group.',
+    bloodStep1: '1. Choose your district',
+    bloodStep2: '2. Choose blood group',
+    bloodSearchBtn: 'Find donors',
+    bloodSelected: 'Selected district: {district} · Blood group: {group}',
+    bloodConfirmNote: 'Please confirm availability',
+    bloodContactConsent: 'Consent to contact',
+    bloodContact: 'Contact',
+    bloodAllDistrictsShort: 'All districts',
+    bloodFormLoading: 'Loading form...',
+    bloodFixErrors: 'Please fix the highlighted fields.',
+    bloodMobileInvalid: 'Enter a valid 10-digit mobile number',
+    bloodMin: 'Must be at least {n}',
+    bloodMax: 'Must be at most {n}',
+    bloodTagline: 'A Soar Samachar social initiative — your one donation can save three lives.',
+    bloodRegister: 'Register as a Donor',
+    bloodFind: 'Find a Donor',
+    bloodDonors: 'donors',
+    bloodAvailable: 'available',
+    bloodGroups: 'Blood Groups',
+    bloodGroupDonors: '{group} Donors',
+    bloodNoDonors: 'No approved donors found for this search yet.',
+    bloodSearchTitle: 'Search Blood Donors',
+    bloodSearchHint: 'Search by blood group, district and city/area.',
+    bloodAllGroups: 'All groups',
+    bloodAllDistricts: 'All districts',
+    bloodAreaPlaceholder: 'City / area (optional)',
+    bloodOnlyAvailable: 'Only available donors',
+    bloodCall: 'Call',
+    bloodContactViaHelpline: 'Number hidden for privacy — contact via Soar Samachar helpline',
+    bloodPrivacyNote: 'Donor phone numbers are shown only when the donor has agreed to share them publicly.',
+    bloodFormTitle: 'Donor Registration Form',
+    bloodFullName: 'Full name',
+    bloodGroup: 'Blood group',
+    district: 'District',
+    otherDistrict: 'Other (outside Uttarakhand)',
+    bloodArea: 'Tehsil / City / Area',
+    mobile: 'Mobile number',
+    bloodAvailableToDonate: 'I am available / willing to donate blood',
+    bloodSharePhone: 'Show my mobile number publicly to people who need blood',
+    bloodConsent:
+      'I consent to Soar Samachar storing my details and sharing them with people who need blood, as per my choices above.',
+    bloodSubmit: 'Register',
+    bloodSubmitting: 'Submitting...',
+    bloodThanks: 'Thank you! Your registration has been received and will appear after verification by our team.',
+    bloodLastDonation: 'Last donation',
+    selectOption: 'Select...',
+    required: 'Required',
+    available: 'Available',
+    notAvailable: 'Not available',
+
+    followFacebook: 'Follow us on Facebook',
+    facebookPage: 'Soar Samachar on Facebook',
+    facebookText: 'Get the latest news, live updates and stories from the hills on our Facebook page.',
+    follow: 'Follow',
+    youtubeChannel: 'Soar Samachar on YouTube',
+    youtubeText: 'Watch Soar Special shows, ground reports and video news.',
+    subscribe: 'Subscribe',
+    latestVideos: 'Latest YouTube Videos',
+    noVideos: 'Videos will appear here soon.',
+    connectWithUs: 'Connect with us',
+
     aboutUs: 'About Us',
     contactUs: 'Contact Us',
     privacyPolicy: 'Privacy Policy',
-    termsConditions: 'Terms & Conditions',
-    disclaimer: 'Disclaimer',
+    terms: 'Terms & Conditions',
     quickLinks: 'Quick Links',
-    categories: 'Categories',
+    sections: 'Sections',
     followUs: 'Follow Us',
-    newsletterTitle: 'Subscribe to Newsletter',
-    newsletterSub: 'Get exclusive investigative reports and daily briefs in your inbox.',
-    subscribeBtn: 'Subscribe',
-    copyrightText: '© 2026 Soar Samachar. All Rights Reserved. Only News No Agenda.',
+    allRightsReserved: 'All rights reserved.',
+    contactFormTitle: 'Send us a message',
+    yourName: 'Your name',
+    yourEmail: 'Your email',
+    message: 'Message',
+    sendMessage: 'Send via Email',
+    address: 'Address',
+    email: 'Email',
+    phone: 'Phone',
+  },
+  hi: {
+    siteName: 'सोर समाचार',
+    breakingNews: 'ब्रेकिंग न्यूज़',
+    searchPlaceholder: 'खबरें खोजें...',
+    search: 'खोजें',
+    darkMode: 'डार्क मोड',
+    lightMode: 'लाइट मोड',
+    switchLanguage: 'भाषा बदलें',
+    menu: 'मेन्यू',
+    close: 'बंद करें',
 
-    // Admin UI
-    admin_title: 'Soar Samachar - Admin Portal',
-    admin_subtitle: 'Create, Edit and Manage News Articles',
-    admin_addNews: 'Add New Article',
-    admin_manageNews: 'Manage Articles',
-    admin_dashboard: 'Dashboard',
-    admin_logout: 'Logout',
-    admin_totalArticles: 'Total Articles',
-    admin_breakingCount: 'Breaking News',
-    admin_featuredCount: 'Featured Stories',
-    admin_categoriesCount: 'Active Categories',
-    admin_formTitle: 'Headline / Title',
-    admin_formCategory: 'Category',
-    admin_formLang: 'Article Language',
-    admin_formAuthor: 'Author Name',
-    admin_formImageUrl: 'Cover Image URL',
-    admin_formSummary: 'Summary / Short Excerpt',
-    admin_formContent: 'Full Article Content',
-    admin_formBreaking: 'Show in Breaking News Ticker',
-    admin_formFeatured: 'Highlight as Featured Story',
-    admin_formTags: 'Tags (comma separated)',
-    admin_submitBtn: 'Publish Article',
-    admin_updateBtn: 'Update Article',
-    admin_cancelBtn: 'Cancel',
-    admin_editAction: 'Edit',
-    admin_deleteAction: 'Delete',
-    admin_viewLive: 'View Live Site',
-    admin_confirmDelete: 'Are you sure you want to delete this article?',
-    admin_saveSuccess: 'Article published successfully!',
-    admin_updateSuccess: 'Article updated successfully!',
-    admin_deleteSuccess: 'Article deleted successfully!',
-  }
+    nav_home: 'होम',
+    nav_national: 'राष्ट्रीय',
+    nav_uttarakhand: 'उत्तराखंड',
+    nav_pithoragarh: 'पिथौरागढ़',
+    nav_aapkiKalam: 'आपकी कलम',
+    nav_explainer: 'एक्सप्लेनर',
+    nav_soarSpecial: 'सोर स्पेशल',
+    nav_bloodDonors: 'रक्तदाता',
+    allUttarakhand: 'उत्तराखंड की सभी खबरें',
+    allShows: 'सोर स्पेशल के सभी कार्यक्रम',
+    districts: 'जिले',
+
+    topStories: 'प्रमुख खबरें',
+    latestNews: 'ताज़ा खबरें',
+    uttarakhandNews: 'उत्तराखंड की खबरें',
+    pithoragarhNews: 'पिथौरागढ़ की खबरें',
+    nationalNews: 'राष्ट्रीय खबरें',
+    trending: 'ट्रेंडिंग',
+    mostRead: 'सबसे ज़्यादा पढ़ी गई',
+    viewAll: 'सभी देखें',
+    readMore: 'और पढ़ें',
+    readStory: 'स्टोरी पढ़ें',
+    readFullStory: 'पूरी खबर पढ़ें',
+    relatedNews: 'संबंधित खबरें',
+    share: 'शेयर करें',
+    linkCopied: 'लिंक कॉपी हो गया!',
+    by: 'लेखक',
+    published: 'प्रकाशित',
+    updated: 'अपडेट',
+    views: 'बार पढ़ी गई',
+    noNews: 'यहाँ अभी कोई खबर प्रकाशित नहीं हुई है।',
+    loading: 'लोड हो रहा है...',
+    loadMore: 'और खबरें',
+    error: 'कुछ गड़बड़ हो गई। कृपया दोबारा प्रयास करें।',
+    retry: 'फिर से प्रयास करें',
+    notFound: 'पेज नहीं मिला',
+    notFoundText: 'आप जिस पेज को खोज रहे हैं वह मौजूद नहीं है या हटा दिया गया है।',
+    backHome: 'होम पर वापस जाएं',
+    searchResults: 'खोज परिणाम',
+    newsForDate: 'दिनांक की खबरें',
+    clearFilter: 'फ़िल्टर हटाएं',
+    allNews: 'सभी खबरें',
+    browseDistricts: 'जिले के अनुसार देखें',
+    districtNews: '{district} की खबरें',
+    stories: 'खबरें',
+
+    soarSpecialTitle: 'सोर स्पेशल',
+    soarSpecialSub: 'हमारे YouTube कार्यक्रम — एपिसोड देखें और पूरी स्टोरी पढ़ें',
+    latestEpisodes: 'नवीनतम एपिसोड',
+    episodes: 'एपिसोड',
+    episode: 'एपिसोड',
+    allEpisodes: 'सभी एपिसोड',
+    watchOnYoutube: 'YouTube पर देखें',
+    watchEpisode: 'एपिसोड देखें',
+    episodeStory: 'एपिसोड की स्टोरी',
+    moreEpisodes: 'और एपिसोड',
+    noEpisodes: 'नए एपिसोड जल्द आ रहे हैं। जुड़े रहें!',
+    exploreShow: 'कार्यक्रम देखें',
+
+    weatherTitle: 'मौसम',
+    feelsLike: 'महसूस',
+    humidity: 'नमी',
+    wind: 'हवा',
+    rainChance: 'बारिश की संभावना',
+    sunrise: 'सूर्योदय',
+    sunset: 'सूर्यास्त',
+    today: 'आज',
+    updatedAt: 'अपडेट',
+    weatherError: 'मौसम की जानकारी अभी उपलब्ध नहीं है।',
+    autoUpdates: 'हर 15 मिनट में स्वतः अपडेट',
+
+    quoteTitle: 'आज का विचार',
+
+    bloodTitle: 'रक्तदाता अभियान',
+    bloodDirectoryTitle: 'रक्तदाता खोजें – Blood Donor Directory',
+    bloodDirectorySub: 'आपातकाल में रक्तदाता की तलाश करें। अपना जिला और ब्लड ग्रुप चुनें।',
+    bloodStep1: '1. अपना जिला चुनें',
+    bloodStep2: '2. ब्लड ग्रुप चुनें',
+    bloodSearchBtn: 'रक्तदाता खोजें',
+    bloodSelected: 'चयनित जिला: {district} · ब्लड ग्रुप: {group}',
+    bloodConfirmNote: 'उपलब्धता की पुष्टि जरूरी',
+    bloodContactConsent: 'संपर्क की सहमति',
+    bloodContact: 'संपर्क करें',
+    bloodAllDistrictsShort: 'सभी जिले',
+    bloodFormLoading: 'फॉर्म लोड हो रहा है...',
+    bloodFixErrors: 'कृपया चिह्नित फ़ील्ड ठीक करें।',
+    bloodMobileInvalid: 'मान्य 10 अंकों का मोबाइल नंबर दर्ज करें',
+    bloodMin: 'कम से कम {n} होना चाहिए',
+    bloodMax: 'अधिकतम {n} होना चाहिए',
+    bloodTagline: 'सोर समाचार की सामाजिक पहल — आपका एक रक्तदान तीन ज़िंदगियाँ बचा सकता है।',
+    bloodRegister: 'रक्तदाता के रूप में पंजीकरण करें',
+    bloodFind: 'रक्तदाता खोजें',
+    bloodDonors: 'रक्तदाता',
+    bloodAvailable: 'उपलब्ध',
+    bloodGroups: 'ब्लड ग्रुप',
+    bloodGroupDonors: '{group} रक्तदाता',
+    bloodNoDonors: 'इस खोज के लिए अभी कोई स्वीकृत रक्तदाता नहीं मिला।',
+    bloodSearchTitle: 'रक्तदाता खोजें',
+    bloodSearchHint: 'ब्लड ग्रुप, जिला और शहर/क्षेत्र के आधार पर खोजें।',
+    bloodAllGroups: 'सभी ग्रुप',
+    bloodAllDistricts: 'सभी जिले',
+    bloodAreaPlaceholder: 'शहर / क्षेत्र (वैकल्पिक)',
+    bloodOnlyAvailable: 'केवल उपलब्ध रक्तदाता',
+    bloodCall: 'कॉल करें',
+    bloodContactViaHelpline: 'गोपनीयता के लिए नंबर छुपा है — सोर समाचार हेल्पलाइन से संपर्क करें',
+    bloodPrivacyNote: 'रक्तदाता का मोबाइल नंबर तभी दिखाया जाता है जब उन्होंने इसकी सहमति दी हो।',
+    bloodFormTitle: 'रक्तदाता पंजीकरण फॉर्म',
+    bloodFullName: 'पूरा नाम',
+    bloodGroup: 'ब्लड ग्रुप',
+    district: 'जिला',
+    otherDistrict: 'अन्य (उत्तराखंड से बाहर)',
+    bloodArea: 'तहसील / शहर / क्षेत्र',
+    mobile: 'मोबाइल नंबर',
+    bloodAvailableToDonate: 'मैं रक्तदान के लिए उपलब्ध / इच्छुक हूँ',
+    bloodSharePhone: 'ज़रूरतमंदों को मेरा मोबाइल नंबर सार्वजनिक रूप से दिखाएं',
+    bloodConsent:
+      'मैं सहमति देता/देती हूँ कि सोर समाचार मेरी जानकारी सुरक्षित रखे और ऊपर दिए मेरे विकल्पों के अनुसार ज़रूरतमंदों से साझा करे।',
+    bloodSubmit: 'पंजीकरण करें',
+    bloodSubmitting: 'भेजा जा रहा है...',
+    bloodThanks: 'धन्यवाद! आपका पंजीकरण प्राप्त हो गया है। हमारी टीम द्वारा सत्यापन के बाद यह दिखाई देगा।',
+    bloodLastDonation: 'पिछला रक्तदान',
+    selectOption: 'चुनें...',
+    required: 'आवश्यक',
+    available: 'उपलब्ध',
+    notAvailable: 'उपलब्ध नहीं',
+
+    followFacebook: 'Facebook पर फॉलो करें',
+    facebookPage: 'Facebook पर सोर समाचार',
+    facebookText: 'ताज़ा खबरें, लाइव अपडेट और पहाड़ की कहानियाँ हमारे Facebook पेज पर पाएं।',
+    follow: 'फॉलो करें',
+    youtubeChannel: 'YouTube पर सोर समाचार',
+    youtubeText: 'सोर स्पेशल कार्यक्रम, ग्राउंड रिपोर्ट और वीडियो खबरें देखें।',
+    subscribe: 'सब्सक्राइब करें',
+    latestVideos: 'नवीनतम YouTube वीडियो',
+    noVideos: 'वीडियो जल्द ही यहाँ दिखाई देंगे।',
+    connectWithUs: 'हमसे जुड़ें',
+
+    aboutUs: 'हमारे बारे में',
+    contactUs: 'संपर्क करें',
+    privacyPolicy: 'गोपनीयता नीति',
+    terms: 'नियम और शर्तें',
+    quickLinks: 'महत्वपूर्ण लिंक',
+    sections: 'सेक्शन',
+    followUs: 'हमें फॉलो करें',
+    allRightsReserved: 'सर्वाधिकार सुरक्षित।',
+    contactFormTitle: 'हमें संदेश भेजें',
+    yourName: 'आपका नाम',
+    yourEmail: 'आपका ईमेल',
+    message: 'संदेश',
+    sendMessage: 'ईमेल से भेजें',
+    address: 'पता',
+    email: 'ईमेल',
+    phone: 'फ़ोन',
+  },
 };
 
+function readStoredLanguage() {
+  try {
+    const v = localStorage.getItem(LANG_STORAGE_KEY);
+    return v === 'hi' || v === 'en' ? v : DEFAULT_LANGUAGE;
+  } catch (e) {
+    return DEFAULT_LANGUAGE;
+  }
+}
+
 export const LanguageProvider = ({ children }) => {
-  const [language, setLanguage] = useState(() => {
-    try {
-      return localStorage.getItem('newsadda-lang') || 'hi';
-    } catch (e) {
-      return 'hi';
-    }
-  });
+  const [language, setLanguageState] = useState(readStoredLanguage);
 
   useEffect(() => {
     try {
-      localStorage.setItem('newsadda-lang', language);
-      document.documentElement.setAttribute('lang', language);
+      localStorage.setItem(LANG_STORAGE_KEY, language);
     } catch (e) {}
+    document.documentElement.setAttribute('lang', language);
   }, [language]);
 
-  const toggleLanguage = () => {
-    setLanguage(prev => (prev === 'hi' ? 'en' : 'hi'));
-  };
+  const setLanguage = useCallback((lang) => setLanguageState(lang === 'hi' ? 'hi' : 'en'), []);
+  const toggleLanguage = useCallback(() => setLanguageState((p) => (p === 'hi' ? 'en' : 'hi')), []);
 
-  const t = (key) => {
-    if (translations[language] && translations[language][key]) {
-      return translations[language][key];
-    }
-    if (translations.en && translations.en[key]) {
-      return translations.en[key];
-    }
-    return key;
-  };
-
-  return (
-    <LanguageContext.Provider value={{ language, setLanguage, toggleLanguage, t }}>
-      {children}
-    </LanguageContext.Provider>
+  const t = useCallback(
+    (key, vars) => {
+      let s = (translations[language] && translations[language][key]) || translations.en[key] || key;
+      if (vars) Object.entries(vars).forEach(([k, v]) => (s = s.replace(`{${k}}`, v)));
+      return s;
+    },
+    [language]
   );
+
+  const value = useMemo(() => ({ language, setLanguage, toggleLanguage, t }), [language, setLanguage, toggleLanguage, t]);
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 };
 
 export const useLanguage = () => {
-  const context = useContext(LanguageContext);
-  if (!context) {
-    throw new Error('useLanguage must be used within a LanguageProvider');
-  }
-  return context;
+  const ctx = useContext(LanguageContext);
+  if (!ctx) throw new Error('useLanguage must be used within a LanguageProvider');
+  return ctx;
 };

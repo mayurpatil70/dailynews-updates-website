@@ -23,7 +23,10 @@ const renderPage = (path = '/blood-donors') =>
 const DONORS = [{ id: 1, full_name: 'Rahul Kumar', blood_group: 'A+', district: 'pithoragarh', area: 'Silthaam', available: true, share_phone: true, mobile: '9876543210' },
   { id: 2, full_name: 'Private Person', blood_group: 'A+', district: 'pithoragarh', area: 'Town', available: true, share_phone: false, mobile: '98XXXXXX11' }];
 
-beforeEach(() => localStorage.clear());
+beforeEach(() => {
+  localStorage.clear();
+  localStorage.setItem('soar-lang', 'en');
+});
 
 test('registration form is built from the admin form definition (custom fields included)', async () => {
   mockFetch({ '/api/donors': [] });

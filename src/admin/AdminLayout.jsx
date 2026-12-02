@@ -14,7 +14,8 @@ const NAV = [
   { to: '/admin/donors', icon: 'bi-droplet-fill', label: 'Blood Donors' },
   { to: '/admin/donor-form', icon: 'bi-ui-checks', label: 'Donor Form Builder' },
   { to: '/admin/settings', icon: 'bi-gear-fill', label: 'Site Settings' },
-  { to: '/admin/account', icon: 'bi-person-gear', label: 'Account & Backup' },
+  { to: '/admin/password', icon: 'bi-shield-lock-fill', label: 'Update / Reset Password' },
+  { to: '/admin/account', icon: 'bi-cloud-arrow-down-fill', label: 'Backup & SEO' },
 ];
 
 const AdminLayout = () => {

@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 const LanguageContext = createContext(null);
 
 export const LANG_STORAGE_KEY = 'soar-lang';
-export const DEFAULT_LANGUAGE = 'en';
+export const DEFAULT_LANGUAGE = 'hi';
 
 export const translations = {
   en: {

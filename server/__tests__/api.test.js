@@ -5,7 +5,8 @@ const { Client } = require('pg');
 
 const ADMIN_URL = process.env.TEST_DATABASE_ADMIN_URL || 'postgres://postgres:postgres@localhost:5432/postgres';
 const DB_NAME = `soar_ci_${process.pid}`;
-const USER = 'Soarsamacharbypiyush2003';
+const USERNAME = 'soarsamachar';
+const PASSWORD = 'Soarsamacharbypiyush2003';
 const PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==';
 
 let request;
@@ -60,8 +61,9 @@ test('health + seeded content', async () => {
 
 test('admin login: only the configured credentials work', async () => {
   assert.strictEqual((await request('POST', '/api/admin/login', { username: 'badal123', password: 'badal123' })).status, 401);
-  assert.strictEqual((await request('POST', '/api/admin/login', { username: USER, password: 'wrong' })).status, 401);
-  const r = await request('POST', '/api/admin/login', { username: USER, password: USER });
+  assert.strictEqual((await request('POST', '/api/admin/login', { username: 'Soarsamacharbypiyush2003', password: PASSWORD })).status, 401, 'old username no longer works');
+  assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: 'wrong' })).status, 401);
+  const r = await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD });
   assert.strictEqual(r.status, 200);
   token = r.body.token;
   assert.strictEqual((await request('GET', '/api/admin/me')).body.role, 'superadmin');
@@ -177,11 +179,34 @@ test('sitemap lists districts, shows and articles', async () => {
   for (const p of ['/uttarakhand/rudraprayag', '/soar-special/siyasatnama', '/news/']) assert.ok(r.body.includes(p), p);
 });
 
-test('password change works and old password stops working', async () => {
-  const bad = await request('PUT', '/api/admin/password', { currentPassword: 'nope', newPassword: 'abcdef1' });
-  assert.strictEqual(bad.status, 400);
-  const ok = await request('PUT', '/api/admin/password', { currentPassword: USER, newUsername: USER, newPassword: 'NewPass#2026' });
+test('update password, then reset back to default', async () => {
+  assert.strictEqual((await request('GET', '/api/admin/account')).body.usingDefault, true);
+  assert.strictEqual((await request('PUT', '/api/admin/password', { currentPassword: 'nope', newPassword: 'abcdefgh1' })).status, 400);
+  assert.strictEqual((await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newPassword: 'short' })).status, 400, 'min 8 chars');
+  assert.strictEqual((await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newPassword: 'NewPass#2026', confirmPassword: 'Different#1' })).status, 400, 'confirm must match');
+  const ok = await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newUsername: USERNAME, newPassword: 'NewPass#2026', confirmPassword: 'NewPass#2026' });
   assert.strictEqual(ok.status, 200);
-  assert.strictEqual((await request('POST', '/api/admin/login', { username: USER, password: USER })).status, 401);
-  assert.strictEqual((await request('POST', '/api/admin/login', { username: USER, password: 'NewPass#2026' })).status, 200);
+  assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).status, 401, 'old password rejected');
+  assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: 'NewPass#2026' })).status, 200);
+  const acct = (await request('GET', '/api/admin/account')).body;
+  assert.strictEqual(acct.usingDefault, false);
+  assert.ok(acct.passwordUpdatedAt);
+
+  assert.strictEqual((await request('POST', '/api/admin/password/reset', { currentPassword: 'wrong' })).status, 400, 'reset needs current password');
+  const reset = await request('POST', '/api/admin/password/reset', { currentPassword: 'NewPass#2026' });
+  assert.strictEqual(reset.body.username, USERNAME);
+  assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: 'NewPass#2026' })).status, 401);
+  assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).status, 200, 'default login restored');
+  assert.strictEqual((await request('POST', '/api/admin/password/reset', { currentPassword: PASSWORD }, false)).status, 401, 'reset requires login');
+});
+
+test('ADMIN_RESET_CREDENTIALS=1 restores the default login (forgot password)', async () => {
+  await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newUsername: USERNAME, newPassword: 'Forgotten#99', confirmPassword: 'Forgotten#99' });
+  assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).status, 401);
+  process.env.ADMIN_RESET_CREDENTIALS = '1';
+  try {
+    assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).status, 200);
+  } finally {
+    delete process.env.ADMIN_RESET_CREDENTIALS;
+  }
 });

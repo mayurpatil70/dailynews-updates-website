@@ -22,14 +22,25 @@ const renderAt = (path = '/') =>
 
 beforeEach(() => {
   localStorage.clear();
+  localStorage.setItem('soar-lang', 'en');
   mockFetch();
   window.scrollTo = jest.fn();
 });
 
-test('homepage defaults to English and uses "Breaking News" (no News Buzz, no floating bar)', async () => {
+test('homepage defaults to Hindi on first visit', async () => {
+  localStorage.clear();
+  renderAt('/');
+  await screen.findByTestId('hero-main');
+  expect(document.documentElement.lang).toBe('hi');
+  expect(screen.getByTestId('language-toggle')).toHaveAttribute('aria-checked', 'true');
+  expect(screen.getByTestId('breaking-ticker')).toHaveTextContent('ब्रेकिंग न्यूज़');
+  expect(screen.getByTestId('hero-main')).toHaveTextContent('हिंदी शीर्षक');
+  expect(screen.getByTestId('hero-main')).toHaveTextContent('सोर समाचार डेस्क');
+});
+
+test('English view uses "Breaking News" (no News Buzz, no floating bar)', async () => {
   const { container } = renderAt('/');
   await screen.findByTestId('hero-main');
-  expect(document.documentElement.lang).toBe('en');
   expect(screen.getByTestId('breaking-ticker')).toHaveTextContent('Breaking News');
   expect(within(screen.getByTestId('topbar')).getByText('Breaking News')).toBeInTheDocument();
   expect(container.textContent).not.toMatch(/News Buzz|BUZZ/);
@@ -95,7 +106,7 @@ test('admin login posts credentials and shows dashboard', async () => {
   mockFetch({
     'POST /api/admin/login': (opts) => {
       const b = JSON.parse(opts.body);
-      return b.username === 'Soarsamacharbypiyush2003' && b.password === 'Soarsamacharbypiyush2003'
+      return b.username === 'soarsamachar' && b.password === 'Soarsamacharbypiyush2003'
         ? { token: 'a.b', username: b.username, role: 'superadmin' }
         : { __status: 401, error: 'Invalid username or password' };
     },
@@ -107,7 +118,7 @@ test('admin login posts credentials and shows dashboard', async () => {
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'badal123' } });
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Invalid username or password');
-  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'Soarsamacharbypiyush2003' } });
+  fireEvent.change(screen.getByLabelText('Username'), { target: { value: 'soarsamachar' } });
   fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Soarsamacharbypiyush2003' } });
   fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
   expect(await screen.findByTestId('admin-dashboard')).toBeInTheDocument();

@@ -6,7 +6,8 @@ const path = require('path');
 
 const BASE = process.env.BASE || 'http://localhost:5055';
 const OUT = process.argv[2];
-const USER = 'Soarsamacharbypiyush2003';
+const USERNAME = 'soarsamachar';
+const PASSWORD = 'Soarsamacharbypiyush2003';
 const results = [];
 const ok = (name, cond, extra = '') => {
   results.push({ name, pass: !!cond, extra });
@@ -32,7 +33,10 @@ fs.writeFileSync(txtPath, 'hello');
   // ---------------- PUBLIC HOME ----------------
   await page.goto(BASE + '/');
   await page.waitForSelector('[data-testid="hero-main"]');
-  ok('Default language is English', (await page.getAttribute('html', 'lang')) === 'en');
+  ok('Default language is Hindi', (await page.getAttribute('html', 'lang')) === 'hi' && (await page.getAttribute('[data-testid="language-toggle"]', 'aria-checked')) === 'true');
+  ok('Hindi default: ticker "ब्रेकिंग न्यूज़" + byline "सोर समाचार डेस्क"', (await page.textContent('.topbar-ticker-label')).includes('ब्रेकिंग न्यूज़') && (await page.textContent('[data-testid="hero-main"]')).includes('सोर समाचार डेस्क'));
+  await page.click('[data-testid="language-toggle"]');
+  ok('Toggle switches to English', (await page.getAttribute('html', 'lang')) === 'en');
   ok('Top strip label is "Breaking News"', (await page.textContent('.topbar-ticker-label')).includes('Breaking News'));
   ok('No "News Buzz"/"BUZZ" text anywhere', !(await page.content()).match(/News Buzz|BUZZ|न्यूज़ बज़/));
   ok('Home ticker label is "Breaking News"', (await page.textContent('[data-testid="breaking-ticker"]')).includes('Breaking News'));
@@ -70,7 +74,7 @@ fs.writeFileSync(txtPath, 'hello');
 
   // Language toggle
   await page.click('[data-testid="language-toggle"]');
-  ok('Toggle switches to Hindi', (await page.getAttribute('html', 'lang')) === 'hi' && (await page.textContent('.nav-links')).includes('उत्तराखंड'));
+  ok('Toggle switches back to Hindi', (await page.getAttribute('html', 'lang')) === 'hi' && (await page.textContent('.nav-links')).includes('उत्तराखंड'));
   ok('Hindi byline "सोर समाचार डेस्क"', (await page.textContent('[data-testid="hero-main"]')).includes('सोर समाचार डेस्क'));
   ok('Hindi ticker label "ब्रेकिंग न्यूज़"', (await page.textContent('.topbar-ticker-label')).includes('ब्रेकिंग न्यूज़'));
   await page.reload();
@@ -116,11 +120,16 @@ fs.writeFileSync(txtPath, 'hello');
   await page.click('[data-testid="admin-login"] button[type=submit]');
   await page.waitForSelector('.alert-danger');
   ok('Old credentials rejected', true);
-  await page.fill('#login-user', USER);
-  await page.fill('#login-pass', USER);
+  await page.fill('#login-user', 'Soarsamacharbypiyush2003');
+  await page.fill('#login-pass', PASSWORD);
+  await page.click('[data-testid="admin-login"] button[type=submit]');
+  await page.waitForSelector('.alert-danger');
+  ok('Old username Soarsamacharbypiyush2003 rejected', true);
+  await page.fill('#login-user', USERNAME);
+  await page.fill('#login-pass', PASSWORD);
   await page.click('[data-testid="admin-login"] button[type=submit]');
   await page.waitForSelector('[data-testid="admin-dashboard"]');
-  ok('Login with Soarsamacharbypiyush2003 works', true);
+  ok('Login with soarsamachar / Soarsamacharbypiyush2003 works', true);
   await page.screenshot({ path: path.join(OUT, 'admin-dashboard.png') });
 
   const toast = async () => {
@@ -287,6 +296,7 @@ fs.writeFileSync(txtPath, 'hello');
   // ---------------- VERIFY ON PUBLIC SITE ----------------
   const pub = await ctx.newPage();
   await pub.route(/images\.unsplash\.com|i\.ytimg\.com|fonts\.g|open-meteo|youtube/, (r) => r.abort());
+  await pub.addInitScript(() => { if (!localStorage.getItem('soar-lang')) localStorage.setItem('soar-lang', 'en'); });
   await pub.goto(BASE + '/');
   await pub.waitForSelector('[data-testid="hero-main"]');
   ok('New featured article is homepage lead', (await pub.textContent('.hero-main-title')).includes('New bridge opened in Bageshwar'));
@@ -342,6 +352,53 @@ fs.writeFileSync(txtPath, 'hello');
   ok('Delete works', (await toast()).includes('Deleted'));
   await page.waitForTimeout(300);
   ok('Deleted item gone after reload', !(await page.content()).includes('Me at the zoo'));
+
+  // Update / Reset Password section
+  await page.click('a[href="/admin/password"]');
+  await page.waitForSelector('[data-testid="password-status"]');
+  ok('Password page shows default-password warning', (await page.textContent('[data-testid="password-status"]')).includes('DEFAULT'));
+  await page.fill('#pw-current', PASSWORD);
+  await page.fill('#pw-new', 'Fresh#Pass2026');
+  await page.fill('#pw-confirm', 'Mismatch#1');
+  ok('Mismatched confirm disables update', await page.isDisabled('[data-testid="pw-update"]'));
+  await page.fill('#pw-confirm', 'Fresh#Pass2026');
+  await clearToasts();
+  await page.click('[data-testid="pw-update"]');
+  ok('Update password saves', (await toast()).includes('Password updated'));
+  await page.waitForSelector('[data-testid="password-status"]:has-text("Custom password")');
+  ok('Status shows custom password', true);
+  const relog = await browser.newContext();
+  const rp = await relog.newPage();
+  await rp.goto(BASE + '/admin');
+  await rp.fill('#login-user', USERNAME);
+  await rp.fill('#login-pass', PASSWORD);
+  await rp.click('[data-testid="admin-login"] button[type=submit]');
+  await rp.waitForSelector('.alert-danger');
+  ok('Old password rejected after update', true);
+  await rp.fill('#login-pass', 'Fresh#Pass2026');
+  await rp.click('[data-testid="admin-login"] button[type=submit]');
+  await rp.waitForSelector('[data-testid="admin-dashboard"]');
+  ok('New password works', true);
+  await relog.close();
+  await page.fill('#pw-reset-current', 'wrong');
+  page.once('dialog', (d) => d.accept());
+  await clearToasts();
+  await page.click('[data-testid="pw-reset"]');
+  ok('Reset rejects wrong current password', (await toast()).includes('incorrect'));
+  await page.fill('#pw-reset-current', 'Fresh#Pass2026');
+  page.once('dialog', (d) => d.accept());
+  await clearToasts();
+  await page.click('[data-testid="pw-reset"]');
+  ok('Reset password works', (await toast()).includes('reset to default'));
+  await page.waitForSelector('[data-testid="admin-login"]');
+  ok('Reset signs admin out', true);
+  await page.click('text=Forgot password?');
+  ok('Login page has forgot-password help', await page.isVisible('[data-testid="forgot-help"]'));
+  await page.fill('#login-user', USERNAME);
+  await page.fill('#login-pass', PASSWORD);
+  await page.click('[data-testid="admin-login"] button[type=submit]');
+  await page.waitForSelector('[data-testid="password-status"]:has-text("DEFAULT")');
+  ok('Default login works again after reset (back on password page)', true);
 
   // logout
   await page.click('[data-testid="admin-logout"]');

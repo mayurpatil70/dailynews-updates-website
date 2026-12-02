@@ -3,7 +3,7 @@
 > **खबर वही - जो हो सही** · Pithoragarh, Uttarakhand
 
 React (CRA) frontend + a single serverless API (`/api`) backed by **Neon Postgres**. Deployed on Vercel.
-The whole site is bilingual (**English default**, toggle to हिन्दी from the switch in the red navbar).
+The whole site is bilingual (**Hindi default**, switch to English with the EN / हिं toggle in the red navbar; the choice is remembered).
 
 ## Features
 - **Menu:** Home · National (राष्ट्रीय) · Uttarakhand (12-district dropdown, each district has its own page) · Pithoragarh · Your Pen (आपकी कलम) · Explainer · Soar Special (The Social Desk, Wardat, Siyasatnama, Dewal).
@@ -13,11 +13,13 @@ The whole site is bilingual (**English default**, toggle to हिन्दी f
 - **SEO:** clean slugs (`/news/<slug>`), per-page title/description/Open Graph, NewsArticle JSON-LD, `/sitemap.xml` (auto), `robots.txt`.
 
 ## Admin CMS — `/admin`
-Default login: **username** `Soarsamacharbypiyush2003` · **password** `Soarsamacharbypiyush2003`
-(change it any time in *Account & Backup*; or override with `ADMIN_USERNAME` / `ADMIN_PASSWORD`).
+Default login: **username** `soarsamachar` · **password** `Soarsamacharbypiyush2003`
+
+*Update / Reset Password* (admin sidebar): change username/password (current password required, min 8 characters, strength meter), or reset to the default login.
+**Forgot password?** Add `ADMIN_RESET_CREDENTIALS=1` in Vercel env vars and redeploy → default login works again → set a new password → remove the variable. (`ADMIN_USERNAME` / `ADMIN_PASSWORD` env vars override the defaults.)
 
 Single super-admin with full permissions:
-Dashboard · News (bilingual, category/district, upload-only photos, featured/breaking/draft, SEO fields) · Breaking News · Soar Special shows & episodes · YouTube videos · Daily quotes (auto-rotate or pin) · Blood donors (approve/reject/edit/delete/availability/active, custom answers) · **Donor Form Builder** · Site settings (logo, names, tagline, Facebook/YouTube links, YouTube channel ID for auto videos, contact, homepage toggles, about/footer text, SEO) · Account & JSON backup.
+Dashboard · News (bilingual, category/district, upload-only photos, featured/breaking/draft, SEO fields) · Breaking News · Soar Special shows & episodes · YouTube videos · Daily quotes (auto-rotate or pin) · Blood donors (approve/reject/edit/delete/availability/active, custom answers) · **Donor Form Builder** · Site settings (logo, names, tagline, Facebook/YouTube links, YouTube channel ID for auto videos, contact, homepage toggles, about/footer text, SEO) · Update / Reset Password · Backup & SEO tools.
 
 Images are **upload only** (JPG/PNG/WEBP/GIF), compressed in the browser and stored in Neon (`/api/media/:id`).
 

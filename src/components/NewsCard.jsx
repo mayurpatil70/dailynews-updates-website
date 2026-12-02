@@ -1,100 +1,70 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { categoryBySlug, districtBySlug } from '../data/constants';
+import { formatDate, pick, timeAgo } from '../utils/format';
+import SafeImage from './common/SafeImage';
 
-const NewsCard = ({ article }) => {
-  const { language, t } = useLanguage();
+export function articleLabel(article, lang) {
+  if (article.district && article.district !== 'pithoragarh') {
+    const d = districtBySlug(article.district);
+    if (d) return lang === 'hi' ? d.hi : d.en;
+  }
+  const c = categoryBySlug(article.category);
+  return c ? (lang === 'hi' ? c.hi : c.en) : article.category;
+}
 
+/**
+ * variant: "card" (image on top), "list" (image left, compact), "mini" (text only).
+ * Headlines are never drawn on top of images.
+ */
+const NewsCard = ({ article, variant = 'card', showSummary = true }) => {
+  const { language } = useLanguage();
   if (!article) return null;
+  const title = pick(article, 'title', language);
+  const summary = pick(article, 'summary', language);
+  const href = `/news/${article.slug}`;
+  const label = articleLabel(article, language);
 
-  const displayTitle = language === 'en' && article.titleEn ? article.titleEn : article.title;
-  const displayCategory = language === 'en' && article.categoryNameEn ? article.categoryNameEn : (article.categoryName || article.category);
+  if (variant === 'mini') {
+    return (
+      <article className="news-mini">
+        <span className="news-label">{label}</span>
+        <Link to={href} className="news-mini-title">{title}</Link>
+        <span className="news-meta"><i className="bi bi-clock me-1"></i>{timeAgo(article.published_at, language)}</span>
+      </article>
+    );
+  }
 
-  const formattedDate = new Date(article.publishedAt || Date.now()).toLocaleDateString(
-    language === 'hi' ? 'hi-IN' : 'en-US',
-    { month: 'short', day: 'numeric', year: 'numeric' }
-  );
-
-  const fallbackImage = 'https://images.unsplash.com/photo-1585829365295-ab7cd400c167?auto=format&fit=crop&w=800&q=80';
-
-  const handleShare = (e) => {
-    e.preventDefault();
-    if (navigator.share) {
-      navigator.share({
-        title: displayTitle,
-        text: article.description,
-        url: window.location.origin + `/news/${article.id}`
-      }).catch(() => {});
-    } else {
-      navigator.clipboard.writeText(window.location.origin + `/news/${article.id}`);
-      alert(language === 'hi' ? 'लिंक कॉपी हो गया!' : 'Link copied to clipboard!');
-    }
-  };
+  if (variant === 'list') {
+    return (
+      <article className="news-list">
+        <Link to={href} className="news-list-img" tabIndex={-1} aria-hidden="true">
+          <SafeImage src={article.image_url} alt="" />
+        </Link>
+        <div className="news-list-body">
+          <span className="news-label">{label}</span>
+          <Link to={href} className="news-list-title">{title}</Link>
+          <span className="news-meta"><i className="bi bi-clock me-1"></i>{formatDate(article.published_at, language)}</span>
+        </div>
+      </article>
+    );
+  }
 
   return (
-    <div className="news-card">
-      {/* Thumbnail */}
-      <div className="news-card-img-wrap">
-        <Link to={`/news/${article.id}`}>
-          <img
-            src={article.urlToImage || fallbackImage}
-            alt={displayTitle}
-            loading="lazy"
-            onError={(e) => {
-              e.target.src = fallbackImage;
-            }}
-          />
-        </Link>
-        <Link to={`/category/${article.category}`} className="news-category-badge text-decoration-none">
-          {displayCategory}
-        </Link>
-        {(article.mediaType === 'video' || /\.(mp4|webm|mkv|mov)$/i.test(article.urlToImage || '')) && (
-          <span
-            className="badge bg-dark bg-opacity-75 text-white position-absolute top-0 end-0 m-2 d-flex align-items-center gap-1 shadow-sm"
-            style={{ fontSize: '0.70rem', zIndex: 2 }}
-          >
-            <i className="bi bi-play-circle-fill text-danger"></i> VIDEO
-          </span>
-        )}
-        {article.isBreaking && (
-          <span className="badge bg-danger position-absolute bottom-0 start-0 m-2" style={{ fontSize: '0.68rem' }}>
-            <i className="bi bi-lightning-fill"></i> {t('breakingNews')}
-          </span>
-        )}
-      </div>
-
-      {/* Body */}
+    <article className="news-card">
+      <Link to={href} className="news-card-img" tabIndex={-1} aria-hidden="true">
+        <SafeImage src={article.image_url} alt="" />
+      </Link>
       <div className="news-card-body">
-        <Link to={`/news/${article.id}`} className="news-card-title">
-          {displayTitle}
-        </Link>
-
-        <p className="news-card-desc">
-          {article.description}
-        </p>
-
-        {/* Footer Meta */}
-        <div className="news-card-meta">
-          <div className="d-flex align-items-center gap-1">
-            <i className="bi bi-clock text-secondary"></i>
-            <span>{formattedDate}</span>
-          </div>
-
-          <div className="d-flex align-items-center gap-2">
-            <button
-              onClick={handleShare}
-              className="btn btn-sm btn-link p-0 text-secondary"
-              title={t('share')}
-            >
-              <i className="bi bi-share"></i>
-            </button>
-            <Link to={`/news/${article.id}`} className="btn btn-sm btn-outline-danger py-0 px-2 fw-semibold" style={{ fontSize: '0.75rem' }}>
-              {t('readMore')}
-            </Link>
-          </div>
+        <span className="news-label">{label}</span>
+        <h3 className="news-card-title"><Link to={href}>{title}</Link></h3>
+        {showSummary && summary && <p className="news-card-summary">{summary}</p>}
+        <div className="news-meta mt-auto">
+          <span><i className="bi bi-clock me-1"></i>{formatDate(article.published_at, language)}</span>
         </div>
       </div>
-    </div>
+    </article>
   );
 };
 

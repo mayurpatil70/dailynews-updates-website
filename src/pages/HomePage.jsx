@@ -1,195 +1,163 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { useNews } from '../context/NewsContext';
 import { useLanguage } from '../context/LanguageContext';
-import HeroFeatured from '../components/HeroFeatured';
+import { useSite } from '../context/SiteContext';
+import { useApi } from '../hooks/useApi';
+import { useSeo } from '../utils/seo';
+import { pick } from '../utils/format';
+import { UTTARAKHAND_DISTRICTS } from '../data/constants';
 import BreakingTicker from '../components/BreakingTicker';
+import HeroFeatured from '../components/HeroFeatured';
 import NewsCard from '../components/NewsCard';
+import SectionHeader from '../components/SectionHeader';
+import WeatherWidget from '../components/WeatherWidget';
+import QuoteWidget from '../components/QuoteWidget';
+import SocialSection from '../components/SocialSection';
+import VideoCard from '../components/VideoCard';
+import EpisodeCard from '../components/EpisodeCard';
+import ShowCard from '../components/ShowCard';
+import BloodDonorHighlight from '../components/blood/BloodDonorHighlight';
+import { EmptyState, ErrorState, Loader } from '../components/common/States';
+
+/** Lead story card + compact list. */
+const LeadBlock = ({ items }) => {
+  if (!items || !items.length) return <EmptyState />;
+  const [lead, ...rest] = items;
+  return (
+    <div className="row g-3">
+      <div className="col-md-6"><NewsCard article={lead} /></div>
+      <div className="col-md-6 d-flex flex-column gap-2">
+        {rest.slice(0, 5).map((a) => <NewsCard key={a.id} article={a} variant="list" />)}
+      </div>
+    </div>
+  );
+};
 
 const HomePage = () => {
-  const { articles, getFeaturedNews } = useNews();
   const { language, t } = useLanguage();
-  const [langFilter, setLangFilter] = useState('all');
+  const { settings, shows } = useSite();
+  const { data, loading, error, reload } = useApi('/api/home');
+  const { data: videos } = useApi('/api/videos');
 
-  const safeArticles = articles || [];
-  const featuredList = getFeaturedNews ? getFeaturedNews() : [];
+  useSeo({ title: '', description: settings.seoDescription });
 
-  // Filter articles based on language toggle safely
-  const filteredArticles = safeArticles.filter(item => {
-    if (!item) return false;
-    if (langFilter === 'all') return true;
-    return item.language === langFilter;
-  });
-
-  const latestArticles = filteredArticles.slice(0, 9);
-  const trendingArticles = safeArticles.slice().sort((a, b) => (b.views || 0) - (a.views || 0)).slice(0, 5);
-  const politicsArticles = safeArticles.filter(item => item && item.category === 'politics').slice(0, 3);
-  const growthArticles = safeArticles.filter(item => item && item.category === 'growth-story').slice(0, 3);
+  const showName = (slug) => pick(shows.find((s) => s.slug === slug), 'name', language);
 
   return (
-    <div className="home-page pb-5">
-      {/* Breaking News Ticker */}
+    <div className="home container-xl py-3">
       <BreakingTicker />
 
-      {/* Hero Featured Section */}
-      <HeroFeatured featuredStories={featuredList} />
+      {loading && <Loader />}
+      {error && <ErrorState onRetry={reload} />}
 
-      <div className="container my-4">
-        {/* Language Filter & Section Header */}
-        <div className="section-header-wrap">
-          <h2 className="section-title">
-            <i className="bi bi-newspaper text-danger"></i> {t('latestNews')}
-          </h2>
+      {data && (
+        <>
+          <HeroFeatured stories={data.featured} />
 
-          <div className="btn-group btn-group-sm" role="group">
-            <button
-              type="button"
-              className={`btn ${langFilter === 'all' ? 'btn-danger' : 'btn-outline-secondary'}`}
-              onClick={() => setLangFilter('all')}
-            >
-              {t('allLanguages')}
-            </button>
-            <button
-              type="button"
-              className={`btn ${langFilter === 'hi' ? 'btn-danger' : 'btn-outline-secondary'}`}
-              onClick={() => setLangFilter('hi')}
-            >
-              🇮🇳 हिन्दी
-            </button>
-            <button
-              type="button"
-              className={`btn ${langFilter === 'en' ? 'btn-danger' : 'btn-outline-secondary'}`}
-              onClick={() => setLangFilter('en')}
-            >
-              🇬🇧 English
-            </button>
-          </div>
-        </div>
+          {settings.showBloodDonors !== false && (
+            <div className="my-4"><BloodDonorHighlight /></div>
+          )}
 
-        {/* Main Content & Sidebar Layout */}
-        <div className="row g-4">
-          {/* Main Feed Column */}
-          <div className="col-lg-8">
-            <div className="row g-4">
-              {latestArticles.map((article) => (
-                <div key={article.id} className="col-md-6 col-lg-4">
-                  <NewsCard article={article} />
-                </div>
-              ))}
-            </div>
-
-            {/* Pure Politics Section */}
-            {politicsArticles.length > 0 && (
-              <div className="mt-5">
-                <div className="section-header-wrap">
-                  <h3 className="section-title">
-                    <i className="bi bi-bank text-danger"></i> {t('nav_politics')}
-                  </h3>
-                  <Link to="/category/politics" className="btn btn-sm btn-outline-danger">
-                    {language === 'hi' ? 'सभी देखें →' : 'View All →'}
-                  </Link>
-                </div>
-                <div className="row g-4">
-                  {politicsArticles.map((article) => (
-                    <div key={article.id} className="col-md-4">
-                      <NewsCard article={article} />
-                    </div>
+          <div className="row g-4 mt-1">
+            <div className="col-lg-8">
+              <section className="home-section" id="uttarakhand">
+                <SectionHeader title={t('uttarakhandNews')} icon="bi-geo-alt-fill" to="/uttarakhand" />
+                <div className="district-chips mb-3">
+                  {UTTARAKHAND_DISTRICTS.map((d) => (
+                    <Link key={d.slug} to={`/uttarakhand/${d.slug}`} className="district-chip">{language === 'hi' ? d.hi : d.en}</Link>
                   ))}
                 </div>
-              </div>
-            )}
+                <LeadBlock items={data.uttarakhand} />
+              </section>
 
-            {/* Growth Story Section */}
-            {growthArticles.length > 0 && (
-              <div className="mt-5">
-                <div className="section-header-wrap">
-                  <h3 className="section-title">
-                    <i className="bi bi-graph-up-arrow text-danger"></i> {t('nav_growthStory')}
-                  </h3>
-                  <Link to="/category/growth-story" className="btn btn-sm btn-outline-danger">
-                    {language === 'hi' ? 'सभी देखें →' : 'View All →'}
-                  </Link>
-                </div>
-                <div className="row g-4">
-                  {growthArticles.map((article) => (
-                    <div key={article.id} className="col-md-4">
-                      <NewsCard article={article} />
-                    </div>
+              <section className="home-section" id="pithoragarh">
+                <SectionHeader title={t('pithoragarhNews')} icon="bi-pin-map-fill" to="/pithoragarh" />
+                <LeadBlock items={data.pithoragarh} />
+              </section>
+
+              <section className="home-section" id="soar-special">
+                <SectionHeader title={t('soarSpecialTitle')} icon="bi-camera-reels-fill" to="/soar-special" />
+                <p className="text-muted small mt-n2">{t('soarSpecialSub')}</p>
+                <div className="row g-3 mb-3">
+                  {shows.map((s) => (
+                    <div className="col-6 col-md-3" key={s.slug}><ShowCard show={s} /></div>
                   ))}
                 </div>
-              </div>
-            )}
-          </div>
-
-          {/* Sidebar Column */}
-          <div className="col-lg-4">
-            {/* Trending / Most Read Widget */}
-            <div className="sidebar-widget">
-              <h5 className="sidebar-widget-title">
-                <i className="bi bi-fire text-danger me-2"></i> {t('trendingNow')}
-              </h5>
-              <div className="d-flex flex-column gap-3">
-                {trendingArticles.map((item, idx) => {
-                  const title = language === 'en' && item.titleEn ? item.titleEn : item.title;
-                  return (
-                    <div key={item.id} className="d-flex gap-3 align-items-start border-bottom pb-2">
-                      <span className="badge bg-danger rounded-circle p-2 fs-6 fw-bold" style={{ width: '28px', height: '28px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        {idx + 1}
-                      </span>
-                      <div className="flex-grow-1">
-                        <Link to={`/news/${item.id}`} className="text-decoration-none fw-semibold text-body small d-block mb-1" style={{ lineHeight: '1.3' }}>
-                          {title}
-                        </Link>
-                        <span className="text-muted" style={{ fontSize: '0.72rem' }}>
-                          <i className="bi bi-eye me-1"></i> {item.views || 1200} पाठक
-                        </span>
-                      </div>
+                {data.episodes.length > 0 ? (
+                  <>
+                    <h3 className="sub-head">{t('latestEpisodes')}</h3>
+                    <div className="row g-3">
+                      {data.episodes.slice(0, 4).map((e) => (
+                        <div className="col-md-6" key={e.id}><EpisodeCard episode={e} showName={showName(e.show_slug)} /></div>
+                      ))}
                     </div>
-                  );
-                })}
+                  </>
+                ) : (
+                  <EmptyState text={t('noEpisodes')} icon="bi-camera-reels" />
+                )}
+              </section>
+
+              <section className="home-section" id="national">
+                <SectionHeader title={t('nationalNews')} icon="bi-flag-fill" to="/category/national" />
+                <div className="row g-3">
+                  {data.national.map((a) => <div className="col-md-6" key={a.id}><NewsCard article={a} /></div>)}
+                </div>
+                {!data.national.length && <EmptyState />}
+              </section>
+
+              <div className="row g-4">
+                <section className="col-md-6 home-section">
+                  <SectionHeader title={t('nav_explainer')} icon="bi-lightbulb-fill" to="/category/explainer" as="h2" />
+                  <div className="d-flex flex-column gap-2">
+                    {data.explainer.map((a) => <NewsCard key={a.id} article={a} variant="list" />)}
+                    {!data.explainer.length && <EmptyState />}
+                  </div>
+                </section>
+                <section className="col-md-6 home-section">
+                  <SectionHeader title={t('nav_aapkiKalam')} icon="bi-pen-fill" to="/category/aapki-kalam" as="h2" />
+                  <div className="d-flex flex-column gap-2">
+                    {data.aapkiKalam.map((a) => <NewsCard key={a.id} article={a} variant="list" />)}
+                    {!data.aapkiKalam.length && <EmptyState />}
+                  </div>
+                </section>
               </div>
             </div>
 
-            {/* Weather / City Info Card */}
-            <div className="sidebar-widget bg-danger bg-opacity-10 border-danger border">
-              <h6 className="fw-bold text-danger mb-2">
-                <i className="bi bi-geo-alt-fill me-1"></i> {t('weatherCity')} - देवभूमि लाइव
-              </h6>
-              <div className="d-flex align-items-center justify-content-between">
-                <div>
-                  <div className="fs-2 fw-bold text-body">20°C</div>
-                  <div className="small text-muted">साफ आसमान • आर्द्रता 65%</div>
-                </div>
-                <i className="bi bi-sun-fill text-warning fs-1"></i>
+            <aside className="col-lg-4">
+              <div className="sidebar-sticky d-flex flex-column gap-3">
+                {settings.showWeather !== false && <WeatherWidget />}
+                {settings.showQuote !== false && <QuoteWidget />}
+                <section className="widget">
+                  <h2 className="widget-title"><i className="bi bi-fire"></i>{t('mostRead')}</h2>
+                  <ol className="trending-list">
+                    {data.trending.map((a) => (
+                      <li key={a.id}><NewsCard article={a} variant="mini" /></li>
+                    ))}
+                  </ol>
+                </section>
               </div>
-            </div>
-
-            {/* Soar Samachar Live Widget */}
-            <div className="sidebar-widget p-0 overflow-hidden border-danger border">
-              <div className="bg-danger text-white py-2 px-3 fw-bold d-flex align-items-center justify-content-between">
-                <span>
-                  <i className="bi bi-broadcast me-2 animate-flash"></i>
-                  Soar Samachar Live (सोर समाचार)
-                </span>
-                <span className="badge bg-white text-danger fw-bold">LIVE</span>
-              </div>
-              <div className="p-3 bg-body">
-                <div className="ratio ratio-16x9 rounded overflow-hidden mb-2 bg-dark">
-                  <iframe
-                    src="https://www.youtube.com/embed/live_stream?channel=thenewsaddaa"
-                    title="Soar Samachar Live Broadcast"
-                    allowFullScreen
-                    className="border-0"
-                    loading="lazy"
-                  ></iframe>
-                </div>
-                <h6 className="fw-bold mb-1 small">पिथौरागढ़, उत्तराखण्ड और देश की ताज़ा खबरों पर सीधा प्रसारण</h6>
-                <p className="text-muted small mb-0">Soar Samachar डिजिटल चैनल पर देखें दिनभर की सबसे बड़ी सुर्खियां।</p>
-              </div>
-            </div>
+            </aside>
           </div>
-        </div>
-      </div>
+
+          <section className="home-section mt-4" id="connect">
+            <SectionHeader title={t('connectWithUs')} icon="bi-share-fill" />
+            <SocialSection />
+          </section>
+
+          <section className="home-section" id="videos">
+            <SectionHeader title={t('latestVideos')} icon="bi-youtube" />
+            {videos && videos.length > 0 ? (
+              <div className="row g-3">
+                {videos.slice(0, 8).map((v) => (
+                  <div className="col-6 col-md-4 col-lg-3" key={v.id}><VideoCard video={v} /></div>
+                ))}
+              </div>
+            ) : (
+              <EmptyState text={t('noVideos')} icon="bi-youtube" />
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 };

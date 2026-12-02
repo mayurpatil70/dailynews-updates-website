@@ -1,214 +1,162 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { NavLink, Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useTheme } from '../../context/ThemeContext';
+import { useSite } from '../../context/SiteContext';
+import { UTTARAKHAND_DISTRICTS, SHOW_META } from '../../data/constants';
+import { pick } from '../../utils/format';
+import LanguageToggle from '../LanguageToggle';
+
+const Dropdown = ({ id, label, to, open, setOpen, children }) => {
+  const ref = useRef(null);
+  const isOpen = open === id;
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onDoc = (e) => {
+      if (ref.current && !ref.current.contains(e.target)) setOpen(null);
+    };
+    const onKey = (e) => e.key === 'Escape' && setOpen(null);
+    document.addEventListener('mousedown', onDoc);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDoc);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [isOpen, setOpen]);
+  return (
+    <div className="nav-dd" ref={ref} onMouseEnter={() => setOpen(id)} onMouseLeave={() => setOpen(null)}>
+      <NavLink to={to} className="nav-item-link nav-dd-toggle" onClick={() => setOpen(null)}>
+        {label}
+      </NavLink>
+      <button
+        type="button"
+        className="nav-dd-caret"
+        aria-label={label}
+        aria-expanded={isOpen}
+        onClick={() => setOpen(isOpen ? null : id)}
+      >
+        <i className={`bi bi-chevron-down ${isOpen ? 'rot' : ''}`}></i>
+      </button>
+      {isOpen && <div className="nav-dd-menu" role="menu">{children}</div>}
+    </div>
+  );
+};
 
 const Navbar = () => {
-  const { language, toggleLanguage, t } = useLanguage();
+  const { language, t } = useLanguage();
   const { theme, toggleTheme } = useTheme();
+  const { settings, shows } = useSite();
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [open, setOpen] = useState(null);
+  const [mobileSub, setMobileSub] = useState(null);
+  const [term, setTerm] = useState('');
+  const location = useLocation();
+  const navigate = useNavigate();
 
-  const [isNavOpen, setIsNavOpen] = useState(false);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-  const dropdownRef = useRef(null);
-
-  // Close dropdown when clicking outside
   useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setIsDropdownOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
+    setMobileOpen(false);
+    setOpen(null);
+  }, [location.pathname]);
 
-  const closeMenu = () => {
-    setIsNavOpen(false);
-    setIsDropdownOpen(false);
+  const siteName = language === 'hi' ? settings.siteNameHi : settings.siteNameEn;
+  const otherName = language === 'hi' ? settings.siteNameEn : settings.siteNameHi;
+  const tagline = language === 'hi' ? settings.taglineHi : settings.taglineEn;
+  const districtName = (d) => (language === 'hi' ? d.hi : d.en);
+  const close = () => setOpen(null);
+
+  const onSearch = (e) => {
+    e.preventDefault();
+    if (term.trim()) {
+      navigate(`/search?q=${encodeURIComponent(term.trim())}`);
+      setTerm('');
+    }
   };
 
   return (
-    <nav className="exact-red-navbar sticky-top">
-      <div className="container-fluid px-lg-4 d-flex align-items-center justify-content-between">
-        {/* Left: Brand Logo & Links */}
-        <div className="d-flex align-items-center flex-grow-1">
-          {/* 3D Brand Logo & Title */}
-          <Link to="/" className="exact-logo-link me-2 me-lg-4 text-decoration-none d-flex align-items-center gap-2" onClick={closeMenu}>
-            <img src="/logo.png" alt="Soar Samachar 3D Logo" className="navbar-brand-3d-logo" />
-            <div className="d-flex flex-column justify-content-center">
-              <span className="logo-brand-title">Soar Samachar</span>
-              <span className="logo-brand-sub">सोर समाचार</span>
+    <nav className="site-navbar sticky-top" aria-label="Main">
+      <div className="container-xl d-flex align-items-center">
+        <Link to="/" className="brand" aria-label={settings.siteNameEn}>
+          <img src={settings.logoUrl || '/logo.png'} alt={`${settings.siteNameEn} logo`} className="brand-logo" width="48" height="48" />
+          <span className="brand-text">
+            <span className="brand-name">{siteName}</span>
+            <span className="brand-tagline">{tagline}</span>
+            <span className="visually-hidden">{otherName}</span>
+          </span>
+        </Link>
+
+        <div className="nav-links d-none d-xl-flex">
+          <NavLink to="/" end className="nav-item-link">{t('nav_home')}</NavLink>
+          <NavLink to="/category/national" className="nav-item-link">{t('nav_national')}</NavLink>
+          <Dropdown id="uk" label={t('nav_uttarakhand')} to="/uttarakhand" open={open} setOpen={setOpen}>
+            <Link to="/uttarakhand" className="nav-dd-item fw-bold" onClick={close}>{t('allUttarakhand')}</Link>
+            <div className="nav-dd-grid">
+              {UTTARAKHAND_DISTRICTS.map((d) => (
+                <Link key={d.slug} to={`/uttarakhand/${d.slug}`} className="nav-dd-item" onClick={close}>{districtName(d)}</Link>
+              ))}
             </div>
-          </Link>
-
-          {/* Desktop Navigation Links directly adjacent to logo */}
-          <div className="d-none d-lg-flex align-items-center exact-nav-links">
-            {/* होम */}
-            <NavLink to="/" end className="exact-nav-item" onClick={closeMenu}>
-              {t('nav_home')}
-            </NavLink>
-
-            {/* न्यूज़ 360 */}
-            <NavLink to="/category/news360" className="exact-nav-item" onClick={closeMenu}>
-              {t('nav_news360')}
-            </NavLink>
-
-            {/* Growth स्टोरी */}
-            <NavLink to="/category/growth-story" className="exact-nav-item" onClick={closeMenu}>
-              {t('nav_growthStory')}
-            </NavLink>
-
-            {/* PURE पॉलिटिक्स */}
-            <NavLink to="/category/politics" className="exact-nav-item" onClick={closeMenu}>
-              {t('nav_politics')}
-            </NavLink>
-
-            {/* Adda स्पेशल */}
-            <NavLink to="/category/adda-special" className="exact-nav-item" onClick={closeMenu}>
-              {t('nav_addaSpecial')}
-            </NavLink>
-
-            {/* Your कॉलम */}
-            <NavLink to="/category/your-column" className="exact-nav-item" onClick={closeMenu}>
-              {t('nav_yourColumn')}
-            </NavLink>
-
-            {/* विश्लेषक / एक्सप्लेनर */}
-            <NavLink to="/category/explainer" className="exact-nav-item" onClick={closeMenu}>
-              {t('nav_explainer')}
-            </NavLink>
-
-            {/* अन्य Dropdown */}
-            <div className="position-relative" ref={dropdownRef}>
-              <button
-                type="button"
-                className="exact-nav-item exact-dropdown-btn d-flex align-items-center gap-1 border-0 bg-transparent"
-                onClick={() => setIsDropdownOpen(!isDropdownOpen)}
-                aria-expanded={isDropdownOpen}
-              >
-                <span>{t('nav_more')}</span>
-                <i className={`bi bi-chevron-down exact-caret ${isDropdownOpen ? 'rotate-180' : ''}`}></i>
-              </button>
-
-              {/* Exact Red Dropdown Menu matching user image */}
-              {isDropdownOpen && (
-                <div className="exact-red-dropdown-menu shadow-lg">
-                  <Link to="/category/health" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'हेल्थ' : 'Health'}
-                  </Link>
-                  <Link to="/category/education" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'शिक्षा' : 'Education'}
-                  </Link>
-                  <Link to="/category/vidhayak" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'विधायक ट्रैकर' : 'MLA Tracker'}
-                  </Link>
-                  <Link to="/category/sports" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'खेल' : 'Sports'}
-                  </Link>
-                  <Link to="/category/entertainment" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'मनोरंजन' : 'Entertainment'}
-                  </Link>
-                  <Link to="/category/world" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'विदेश' : 'World'}
-                  </Link>
-                  <Link to="/category/viral" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'वायरल' : 'Viral'}
-                  </Link>
-                  <Link to="/category/environment" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'पर्यावरण' : 'Environment'}
-                  </Link>
-                  <Link to="/category/society" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'समाज' : 'Society'}
-                  </Link>
-                  <Link to="/category/religion" className="exact-dropdown-item" onClick={closeMenu}>
-                    {language === 'hi' ? 'धर्म' : 'Religion'}
-                  </Link>
-                </div>
-              )}
-            </div>
-          </div>
+          </Dropdown>
+          <NavLink to="/pithoragarh" className="nav-item-link">{t('nav_pithoragarh')}</NavLink>
+          <NavLink to="/category/aapki-kalam" className="nav-item-link">{t('nav_aapkiKalam')}</NavLink>
+          <NavLink to="/category/explainer" className="nav-item-link">{t('nav_explainer')}</NavLink>
+          <Dropdown id="ss" label={t('nav_soarSpecial')} to="/soar-special" open={open} setOpen={setOpen}>
+            {shows.map((s) => (
+              <Link key={s.slug} to={`/soar-special/${s.slug}`} className="nav-dd-item" onClick={close}>
+                <i className={`bi ${SHOW_META[s.slug]?.icon || 'bi-camera-reels'} me-2`}></i>{pick(s, 'name', language)}
+              </Link>
+            ))}
+            <Link to="/soar-special" className="nav-dd-item fw-bold border-top" onClick={close}>{t('allShows')}</Link>
+          </Dropdown>
         </div>
 
-        {/* Right Controls: Single 1-1 Language & Theme Switcher on Red Navbar (left side of three lines on mobile) */}
-        <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
-          {/* Language Toggle Button */}
-          <button
-            onClick={toggleLanguage}
-            className="btn btn-sm exact-lang-btn fw-bold"
-            title="Switch Language / भाषा बदलें"
-            style={{ fontSize: '0.74rem', padding: '2px 7px' }}
-          >
-            {language === 'hi' ? '🇮🇳 HI' : '🇬🇧 EN'}
+        <div className="nav-controls ms-auto">
+          <LanguageToggle />
+          <button type="button" className="nav-icon-btn" onClick={toggleTheme} aria-label={theme === 'dark' ? t('lightMode') : t('darkMode')} title={theme === 'dark' ? t('lightMode') : t('darkMode')}>
+            <i className={`bi ${theme === 'dark' ? 'bi-sun-fill' : 'bi-moon-stars-fill'}`}></i>
           </button>
-
-          {/* Theme Toggle Button */}
-          <button
-            onClick={toggleTheme}
-            className="btn btn-sm exact-theme-btn d-flex align-items-center justify-content-center"
-            title={theme === 'dark' ? t('lightMode') : t('darkMode')}
-            style={{ fontSize: '0.8rem', padding: '2px 7px', height: '24px', width: '28px' }}
-          >
-            {theme === 'dark' ? (
-              <i className="bi bi-sun-fill text-warning"></i>
-            ) : (
-              <i className="bi bi-moon-stars-fill text-white"></i>
-            )}
-          </button>
-
-          {/* Mobile Menu Toggler (Three Lines) */}
-          <button
-            className="btn btn-sm text-white p-1 ms-1 d-lg-none"
-            type="button"
-            onClick={() => setIsNavOpen(!isNavOpen)}
-            aria-label="Toggle navigation"
-          >
-            <i className={`bi ${isNavOpen ? 'bi-x-lg fs-4' : 'bi-list fs-3'}`}></i>
+          <button type="button" className="nav-icon-btn d-xl-none" onClick={() => setMobileOpen((v) => !v)} aria-label={t('menu')} aria-expanded={mobileOpen}>
+            <i className={`bi ${mobileOpen ? 'bi-x-lg' : 'bi-list'} fs-4`}></i>
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {isNavOpen && (
-        <div className="exact-mobile-menu d-lg-none bg-danger p-3 border-top border-danger-subtle">
-          <div className="d-flex flex-column gap-2">
-            <NavLink to="/" end className="exact-mobile-item" onClick={closeMenu}>
-              {t('nav_home')}
-            </NavLink>
-            <NavLink to="/category/news360" className="exact-mobile-item" onClick={closeMenu}>
-              {t('nav_news360')}
-            </NavLink>
-            <NavLink to="/category/growth-story" className="exact-mobile-item" onClick={closeMenu}>
-              {t('nav_growthStory')}
-            </NavLink>
-            <NavLink to="/category/politics" className="exact-mobile-item" onClick={closeMenu}>
-              {t('nav_politics')}
-            </NavLink>
-            <NavLink to="/category/adda-special" className="exact-mobile-item" onClick={closeMenu}>
-              {t('nav_addaSpecial')}
-            </NavLink>
-            <NavLink to="/category/your-column" className="exact-mobile-item" onClick={closeMenu}>
-              {t('nav_yourColumn')}
-            </NavLink>
-            <NavLink to="/category/explainer" className="exact-mobile-item" onClick={closeMenu}>
-              {t('nav_explainer')}
-            </NavLink>
-
-            <div className="border-top border-white border-opacity-25 pt-2 mt-1">
-              <div className="small fw-bold text-white text-opacity-75 mb-1 ps-2">{t('nav_more')}:</div>
-              <div className="d-flex flex-wrap gap-1 ps-1">
-                <Link to="/category/health" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>हेल्थ</Link>
-                <Link to="/category/education" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>शिक्षा</Link>
-                <Link to="/category/vidhayak" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>विधायक ट्रैकर</Link>
-                <Link to="/category/sports" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>खेल</Link>
-                <Link to="/category/entertainment" className="badge bg-white text-danger text-danger text-decoration-none p-2" onClick={closeMenu}>मनोरंजन</Link>
-                <Link to="/category/world" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>विदेश</Link>
-                <Link to="/category/viral" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>वायरल</Link>
-                <Link to="/category/environment" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>पर्यावरण</Link>
-                <Link to="/category/society" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>समाज</Link>
-                <Link to="/category/religion" className="badge bg-white text-danger text-decoration-none p-2" onClick={closeMenu}>धर्म</Link>
+      {mobileOpen && (
+        <div className="mobile-menu d-xl-none">
+          <form onSubmit={onSearch} className="mobile-search" role="search">
+            <input type="search" value={term} onChange={(e) => setTerm(e.target.value)} placeholder={t('searchPlaceholder')} aria-label={t('searchPlaceholder')} />
+            <button type="submit" aria-label={t('search')}><i className="bi bi-search"></i></button>
+          </form>
+          <NavLink to="/" end className="mobile-link">{t('nav_home')}</NavLink>
+          <NavLink to="/category/national" className="mobile-link">{t('nav_national')}</NavLink>
+          <div className="mobile-group">
+            <button type="button" className="mobile-link w-100" onClick={() => setMobileSub(mobileSub === 'uk' ? null : 'uk')} aria-expanded={mobileSub === 'uk'}>
+              {t('nav_uttarakhand')} <i className={`bi bi-chevron-down ms-auto ${mobileSub === 'uk' ? 'rot' : ''}`}></i>
+            </button>
+            {mobileSub === 'uk' && (
+              <div className="mobile-sub">
+                <Link to="/uttarakhand" className="mobile-chip fw-bold">{t('allUttarakhand')}</Link>
+                {UTTARAKHAND_DISTRICTS.map((d) => (
+                  <Link key={d.slug} to={`/uttarakhand/${d.slug}`} className="mobile-chip">{districtName(d)}</Link>
+                ))}
               </div>
-            </div>
+            )}
           </div>
+          <NavLink to="/pithoragarh" className="mobile-link">{t('nav_pithoragarh')}</NavLink>
+          <NavLink to="/category/aapki-kalam" className="mobile-link">{t('nav_aapkiKalam')}</NavLink>
+          <NavLink to="/category/explainer" className="mobile-link">{t('nav_explainer')}</NavLink>
+          <div className="mobile-group">
+            <button type="button" className="mobile-link w-100" onClick={() => setMobileSub(mobileSub === 'ss' ? null : 'ss')} aria-expanded={mobileSub === 'ss'}>
+              {t('nav_soarSpecial')} <i className={`bi bi-chevron-down ms-auto ${mobileSub === 'ss' ? 'rot' : ''}`}></i>
+            </button>
+            {mobileSub === 'ss' && (
+              <div className="mobile-sub">
+                <Link to="/soar-special" className="mobile-chip fw-bold">{t('allShows')}</Link>
+                {shows.map((s) => (
+                  <Link key={s.slug} to={`/soar-special/${s.slug}`} className="mobile-chip">{pick(s, 'name', language)}</Link>
+                ))}
+              </div>
+            )}
+          </div>
+          <NavLink to="/blood-donors" className="mobile-link mobile-blood"><i className="bi bi-droplet-fill me-2"></i>{t('nav_bloodDonors')}</NavLink>
         </div>
       )}
     </nav>

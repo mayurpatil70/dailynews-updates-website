@@ -1,94 +1,43 @@
-const express = require('express');
-const multer = require('multer');
-const cors = require('cors');
+// Local development / self-hosting server.
+//   npm run server   → API on http://localhost:5000 (CRA dev server proxies /api here)
+//   npm run build && npm run server → also serves the production build
 const path = require('path');
 const fs = require('fs');
 
-const app = express();
-const PORT = process.env.PORT || 5000;
-
-// Enable CORS
-app.use(cors());
-app.use(express.json());
-
-// Ensure uploads folder exists in public directory so CRA serves it
-const uploadDir = path.join(__dirname, 'public', 'uploads');
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
+// Minimal .env loader (.env.local takes precedence over .env); never overrides real env vars.
+for (const file of ['.env.local', '.env']) {
+  const p = path.join(__dirname, file);
+  if (!fs.existsSync(p)) continue;
+  for (const line of fs.readFileSync(p, 'utf8').split(/\r?\n/)) {
+    const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+    if (m && process.env[m[1]] === undefined) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+  }
 }
 
-// Serve uploaded files statically
-app.use('/uploads', express.static(uploadDir));
+const express = require('express');
+const { handler } = require('./server/router');
 
-// Multer Storage Configuration
-const storage = multer.diskStorage({
-  destination: function (req, file, cb) {
-    cb(null, uploadDir);
-  },
-  filename: function (req, file, cb) {
-    // Generate unique filename preserving extension
-    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
-    const ext = path.extname(file.originalname);
-    cb(null, 'media-' + uniqueSuffix + ext);
+function createApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.use(express.json({ limit: '8mb' }));
+  app.use('/api', (req, res) => handler(req, res));
+  app.get('/sitemap.xml', (req, res) => handler(req, res));
+
+  const buildDir = path.join(__dirname, 'build');
+  if (fs.existsSync(buildDir)) {
+    app.use(express.static(buildDir, { index: false, maxAge: '1h' }));
+    app.get(/.*/, (req, res) => res.sendFile(path.join(buildDir, 'index.html')));
   }
-});
+  return app;
+}
 
-// File filter: Accept images and videos
-const fileFilter = (req, file, cb) => {
-  const allowedImageTypes = /jpeg|jpg|png|gif|webp|svg/;
-  const allowedVideoTypes = /mp4|webm|mkv|mov|avi|ogg/;
+if (require.main === module) {
+  const PORT = process.env.PORT || 5000;
+  createApp().listen(PORT, () => {
+    console.log(`Soar Samachar server running at http://localhost:${PORT}`);
+    if (!process.env.DATABASE_URL) console.warn('WARNING: DATABASE_URL is not set — API calls will fail.');
+  });
+}
 
-  const extname = path.extname(file.originalname).toLowerCase().replace('.', '');
-  const mimetype = file.mimetype;
-
-  const isImage = allowedImageTypes.test(extname) || mimetype.startsWith('image/');
-  const isVideo = allowedVideoTypes.test(extname) || mimetype.startsWith('video/');
-
-  if (isImage || isVideo) {
-    return cb(null, true);
-  } else {
-    cb(new Error('Only image and video files are supported!'));
-  }
-};
-
-// Multer Upload Middleware (Max 100MB for video)
-const upload = multer({
-  storage: storage,
-  limits: { fileSize: 100 * 1024 * 1024 },
-  fileFilter: fileFilter
-});
-
-// Upload API Endpoint
-app.post('/api/upload', upload.single('media'), (req, res) => {
-  try {
-    if (!req.file) {
-      return res.status(400).json({ success: false, message: 'No file uploaded' });
-    }
-
-    const isVideo = req.file.mimetype.startsWith('video/') || /\.(mp4|webm|mkv|mov)$/i.test(req.file.originalname);
-
-    const fileUrl = `/uploads/${req.file.filename}`;
-
-    res.status(200).json({
-      success: true,
-      message: 'File uploaded successfully via Multer',
-      url: fileUrl,
-      filename: req.file.filename,
-      mediaType: isVideo ? 'video' : 'image',
-      originalName: req.file.originalname,
-      size: req.file.size
-    });
-  } catch (error) {
-    res.status(500).json({ success: false, message: error.message });
-  }
-});
-
-// Health check
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', message: 'Multer Newsadda upload server running' });
-});
-
-app.listen(PORT, () => {
-  console.log(`Multer upload server running at http://localhost:${PORT}`);
-  console.log(`Serving uploads from ${uploadDir}`);
-});
+module.exports = { createApp };

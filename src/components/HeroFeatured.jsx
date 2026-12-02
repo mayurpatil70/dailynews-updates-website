@@ -1,99 +1,46 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
+import { authorName, formatDate, pick } from '../utils/format';
+import SafeImage from './common/SafeImage';
+import NewsCard, { articleLabel } from './NewsCard';
 
-const HeroFeatured = ({ featuredStories = [] }) => {
-  const { language } = useLanguage();
-
-  if (!featuredStories || featuredStories.length === 0) return null;
-
-  const mainStory = featuredStories[0];
-  const sideStories = featuredStories.slice(1, 4);
-
-  const fallbackImage = 'https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1200&q=80';
-
-  const getMainTitle = () => {
-    return language === 'en' && mainStory.titleEn ? mainStory.titleEn : mainStory.title;
-  };
-
-  const getMainCategory = () => {
-    return language === 'en' && mainStory.categoryNameEn ? mainStory.categoryNameEn : (mainStory.categoryName || mainStory.category);
-  };
-
+/**
+ * Lead story + side stories. The headline sits BELOW the image (never overlaid on the photo),
+ * so pictures stay clean and text is always readable.
+ */
+const HeroFeatured = ({ stories = [] }) => {
+  const { language, t } = useLanguage();
+  if (!stories.length) return null;
+  const [main, ...rest] = stories;
+  const title = pick(main, 'title', language);
+  const summary = pick(main, 'summary', language);
   return (
-    <div className="container mb-4">
-      <div className="row g-3">
-        {/* Main Featured Highlight */}
-        <div className="col-lg-7">
-          <div className="hero-main-card position-relative">
-            <img
-              src={mainStory.urlToImage || fallbackImage}
-              alt={getMainTitle()}
-              onError={(e) => {
-                e.target.src = fallbackImage;
-              }}
-            />
-            <div className="hero-overlay">
-              <Link to={`/category/${mainStory.category}`} className="badge bg-danger text-uppercase px-2 py-1 mb-2 text-decoration-none">
-                {getMainCategory()}
-              </Link>
-              <h2 className="fs-4 fw-bold mb-2">
-                <Link to={`/news/${mainStory.id}`} className="text-white text-decoration-none">
-                  {getMainTitle()}
-                </Link>
-              </h2>
-              <div className="d-flex align-items-center gap-3 text-light opacity-75 small">
-                <span>
-                  <i className="bi bi-person-fill me-1"></i> {mainStory.author || 'Soar Samachar'}
-                </span>
-                <span>
-                  <i className="bi bi-clock me-1"></i>
-                  {new Date(mainStory.publishedAt).toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-US')}
-                </span>
-              </div>
+    <section className="hero row g-3" aria-label={t('topStories')}>
+      <div className="col-lg-7">
+        <article className="hero-main" data-testid="hero-main">
+          <Link to={`/news/${main.slug}`} className="hero-main-img" tabIndex={-1} aria-hidden="true">
+            <SafeImage src={main.image_url} alt="" eager />
+          </Link>
+          <div className="hero-main-body">
+            <span className="news-label">{articleLabel(main, language)}</span>
+            <h2 className="hero-main-title"><Link to={`/news/${main.slug}`}>{title}</Link></h2>
+            {summary && <p className="hero-main-summary">{summary}</p>}
+            <div className="news-meta">
+              <span><i className="bi bi-person me-1"></i>{authorName(main, language)}</span>
+              <span><i className="bi bi-clock me-1"></i>{formatDate(main.published_at, language)}</span>
             </div>
           </div>
-        </div>
-
-        {/* Side Highlight Column */}
-        <div className="col-lg-5">
-          <div className="d-flex flex-column justify-content-between h-100">
-            {sideStories.map((story) => {
-              const title = language === 'en' && story.titleEn ? story.titleEn : story.title;
-              const cat = language === 'en' && story.categoryNameEn ? story.categoryNameEn : (story.categoryName || story.category);
-              return (
-                <div key={story.id} className="hero-side-card">
-                  <img
-                    src={story.urlToImage || fallbackImage}
-                    alt={title}
-                    className="hero-side-card-img"
-                    onError={(e) => {
-                      e.target.src = fallbackImage;
-                    }}
-                  />
-                  <div className="hero-side-card-content">
-                    <div>
-                      <Link to={`/category/${story.category}`} className="badge bg-secondary-subtle text-secondary-emphasis mb-1 text-decoration-none" style={{ fontSize: '0.7rem' }}>
-                        {cat}
-                      </Link>
-                      <h6 className="fw-bold mb-1" style={{ fontSize: '0.9rem', lineHeight: '1.3' }}>
-                        <Link to={`/news/${story.id}`} className="text-decoration-none text-body">
-                          {title}
-                        </Link>
-                      </h6>
-                    </div>
-                    <div className="text-muted small" style={{ fontSize: '0.75rem' }}>
-                      <i className="bi bi-clock me-1"></i>
-                      {new Date(story.publishedAt).toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-US')}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+        </article>
+      </div>
+      <div className="col-lg-5">
+        <div className="hero-side">
+          {rest.slice(0, 4).map((a) => (
+            <NewsCard key={a.id} article={a} variant="list" />
+          ))}
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 

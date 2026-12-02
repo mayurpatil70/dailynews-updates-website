@@ -6,6 +6,7 @@ import { categoryBySlug, districtBySlug, UTTARAKHAND_DISTRICTS } from '../data/c
 import { useSeo } from '../utils/seo';
 import { formatDate } from '../utils/format';
 import NewsCard from '../components/NewsCard';
+import AdBanner from '../components/ads/AdBanner';
 import SectionHeader from '../components/SectionHeader';
 import { EmptyState, ErrorState, Loader, NotFound } from '../components/common/States';
 
@@ -98,6 +99,8 @@ const ListingPage = ({ mode }) => {
         as="h1"
         extra={<span className="badge text-bg-secondary">{state.total} {t('stories')}</span>}
       />
+
+      <div className="mb-4"><AdBanner slot={`list-${mode}`} /></div>
 
       {(mode === 'uttarakhand' || mode === 'district') && (
         <div className="mb-4">

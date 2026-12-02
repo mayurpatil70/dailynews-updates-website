@@ -37,6 +37,7 @@ const Dashboard = () => {
         <Stat icon="bi-youtube" label="YouTube videos" value={s?.videos.total} to="/admin/videos" color="danger" />
         <Stat icon="bi-chat-quote-fill" label="Quotes" value={s?.quotes.total} to="/admin/quotes" color="info" />
         <Stat icon="bi-droplet-fill" label="Blood donors" value={s?.donors.total} sub={s && `${s.donors.pending} pending · ${s.donors.approved} approved`} to="/admin/donors" color="danger" />
+        <Stat icon="bi-megaphone-fill" label="Advertisements" value={s?.ads?.total} sub={s && s.ads && `${s.ads.active} active · ${s.ads.clicks} clicks`} to="/admin/ads" color="warning" />
         <Stat icon="bi-images" label="Uploaded images" value={s?.media.total} sub={s && `${(s.media.bytes / 1024 / 1024).toFixed(1)} MB`} to="/admin/articles" color="secondary" />
       </div>
       {s && s.donors.pending > 0 && (

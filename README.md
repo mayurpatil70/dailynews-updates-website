@@ -10,6 +10,10 @@ The whole site is bilingual (**Hindi default**, switch to English with the EN / 
 - **Homepage:** Breaking News strip + ticker (admin-managed, each item opens its story), lead story (headline below the photo), Uttarakhand news with district chips, Pithoragarh news, Soar Special shows + latest episodes, National / Explainer / Your Pen, auto-updating **weather** (Open-Meteo, every 15 min, all 13 districts), **Thought of the Day**, **Blood Donor Initiative**, Facebook + YouTube cards, latest YouTube videos.
 - **Soar Special:** each episode = YouTube link (thumbnail picked up automatically; card opens YouTube) + embedded player + written article on one page.
 - **Blood donors:** directory search by district + blood group (screenshot design); public number + *Contact* button only with donor consent; **admin-customisable bilingual registration form**; registrations land in the admin as *pending* until approved.
+- **Advertisements:** a 5-second popup ad (with X) whenever a reader opens a story or a new section. Ads rotate one by one and loop; the admin sets the duration. Rotating banner slots appear on home, article, listing and quote pages, and empty slots invite advertisers. The contact strip reads "विज्ञापन | अपने क्षेत्र की खबरें तथा उचित दरों में विज्ञापन ( प्रचार ) हेतु सम्पर्क करें :- +91 93899 25581". Ad clicks are counted.
+- **आज का विचार:** an eye-catching standalone homepage section plus its own page (`/aaj-ka-vichar`) with previous thoughts. The **ताज़ा प्रकाशित** grid shows the latest stories.
+- **Motion:** every card animates on entrance, hover and press, including cards added later from the admin. The effects use squash & stretch, anticipation, staging, follow-through, slow-in/out, arcs, secondary actions, snappy timing and exaggerated feedback. Motion is turned off for visitors who choose reduced motion.
+- **Share links:** `/api/share/<slug>` shows a title, image and summary preview on WhatsApp and Facebook.
 - **SEO:** clean slugs (`/news/<slug>`), per-page title/description/Open Graph, NewsArticle JSON-LD, `/sitemap.xml` (auto), `robots.txt`.
 
 ## Admin CMS — `/admin`
@@ -19,7 +23,7 @@ Default login: **username** `soarsamachar` · **password** `Soarsamacharbypiyush
 **Forgot password?** Add `ADMIN_RESET_CREDENTIALS=1` in Vercel env vars and redeploy → default login works again → set a new password → remove the variable. (`ADMIN_USERNAME` / `ADMIN_PASSWORD` env vars override the defaults.)
 
 Single super-admin with full permissions:
-Dashboard · News (bilingual, category/district, upload-only photos, featured/breaking/draft, SEO fields) · Breaking News · Soar Special shows & episodes · YouTube videos · Daily quotes (auto-rotate or pin) · Blood donors (approve/reject/edit/delete/availability/active, custom answers) · **Donor Form Builder** · Site settings (logo, names, tagline, Facebook/YouTube links, YouTube channel ID for auto videos, contact, homepage toggles, about/footer text, SEO) · Update / Reset Password · Backup & SEO tools.
+Dashboard · News (bilingual, category/district, upload-only photos, featured/breaking/draft, SEO fields) · Breaking News · Soar Special shows & episodes · YouTube videos · Daily quotes (auto-rotate or pin) · **Advertisements** (area/paid, popup/banner, schedule, click counts) · Blood donors (approve/reject/edit/delete/availability/active, custom answers) · **Donor Form Builder** · Site settings (logo, names, tagline, Facebook/YouTube links, YouTube channel ID for auto videos, contact, homepage toggles, about/footer text, SEO) · Update / Reset Password · Backup & SEO tools.
 
 Images are **upload only** (JPG/PNG/WEBP/GIF), compressed in the browser and stored in Neon (`/api/media/:id`).
 

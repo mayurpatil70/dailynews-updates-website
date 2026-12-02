@@ -210,3 +210,56 @@ test('ADMIN_RESET_CREDENTIALS=1 restores the default login (forgot password)', a
     delete process.env.ADMIN_RESET_CREDENTIALS;
   }
 });
+
+test('advertisements: CRUD, validation, schedule, placement, click tracking', async () => {
+  const img = (await request('POST', '/api/admin/upload', { data: PNG })).body.url;
+  assert.strictEqual((await request('POST', '/api/admin/ads', { title_en: 'No image' })).status, 400, 'image required');
+  assert.strictEqual((await request('POST', '/api/admin/ads', { image_url: img, placement: 'sidebar' })).status, 400);
+  assert.strictEqual((await request('POST', '/api/admin/ads', { image_url: img, link_url: 'javascript:alert(1)' })).status, 400);
+  assert.strictEqual((await request('POST', '/api/admin/ads', { image_url: img, start_date: '2030-02-01', end_date: '2030-01-01' })).status, 400);
+
+  const live = (await request('POST', '/api/admin/ads', { image_url: img, title_en: 'Live ad', link_url: 'https://example.com/shop', ad_type: 'area', area: 'Pithoragarh' })).body;
+  const popupOnly = (await request('POST', '/api/admin/ads', { image_url: img, title_en: 'Popup ad', placement: 'popup', phone: '+91 93899 25581' })).body;
+  await request('POST', '/api/admin/ads', { image_url: img, title_en: 'Future ad', start_date: '2099-01-01' });
+  await request('POST', '/api/admin/ads', { image_url: img, title_en: 'Old ad', end_date: '2000-01-01' });
+  const paused = (await request('POST', '/api/admin/ads', { image_url: img, title_en: 'Paused ad', is_active: false })).body;
+
+  const pub = (await request('GET', '/api/ads', null, false)).body.map((a) => a.title_en);
+  assert.ok(pub.includes('Live ad') && pub.includes('Popup ad'));
+  for (const hidden of ['Future ad', 'Old ad', 'Paused ad']) assert.ok(!pub.includes(hidden), `${hidden} must not be public`);
+
+  const go = await fetch(`http://127.0.0.1:${server.address().port}/api/ads/${live.id}/go`, { redirect: 'manual' });
+  assert.strictEqual(go.status, 302);
+  assert.strictEqual(go.headers.get('location'), 'https://example.com/shop');
+  const go2 = await fetch(`http://127.0.0.1:${server.address().port}/api/ads/${popupOnly.id}/go`, { redirect: 'manual' });
+  assert.strictEqual(go2.headers.get('location'), 'tel:+919389925581', 'phone used when no link');
+  const after = (await request('GET', `/api/admin/ads/${live.id}`)).body;
+  assert.strictEqual(after.clicks, 1);
+
+  await request('PUT', `/api/admin/ads/${paused.id}`, { is_active: true });
+  assert.ok((await request('GET', '/api/ads', null, false)).body.some((a) => a.title_en === 'Paused ad'), 'reactivated');
+  assert.strictEqual((await request('DELETE', `/api/admin/ads/${paused.id}`)).status, 200);
+
+  await request('PUT', '/api/admin/settings', { adsEnabled: false });
+  assert.deepStrictEqual((await request('GET', '/api/ads', null, false)).body, [], 'master switch hides all ads');
+  const s = (await request('PUT', '/api/admin/settings', { adsEnabled: true, adPopupSeconds: '99', adPhone: '+91 93899 25581' })).body;
+  assert.strictEqual(s.adPopupSeconds, '30', 'popup seconds clamped');
+  assert.ok((await request('GET', '/api/admin/stats')).body.ads.total >= 4);
+});
+
+test('share page returns Open Graph tags and forwards to the article', async () => {
+  const art = (await request('GET', '/api/articles?limit=1')).body.items[0];
+  const r = await request('GET', `/api/share/${encodeURIComponent(art.slug)}`, null, false);
+  assert.match(r.headers.get('content-type'), /text\/html/);
+  assert.ok(r.body.includes('property="og:title"') && r.body.includes('property="og:image"'));
+  assert.ok(r.body.includes(`/news/${encodeURIComponent(art.slug)}`));
+  assert.ok(!/<script>[^<]*<\/script>.*<script>/s.test(r.body));
+  const missing = await fetch(`http://127.0.0.1:${server.address().port}/api/share/does-not-exist`, { redirect: 'manual' });
+  assert.strictEqual(missing.status, 302);
+});
+
+test('public quotes list for the Thought of the Day page', async () => {
+  const q = (await request('GET', '/api/quotes', null, false)).body;
+  assert.ok(Array.isArray(q) && q.length >= 5);
+  assert.ok(q.every((x) => x.text_hi || x.text_en));
+});

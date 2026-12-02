@@ -34,6 +34,13 @@ const DEFAULT_SETTINGS = {
   showBloodDonors: true,
   showWeather: true,
   showQuote: true,
+  showLatest: true,
+  adsEnabled: true,
+  adPopupEnabled: true,
+  adPopupSeconds: '5',
+  adPhone: '+91 93899 25581',
+  adContactHi: 'अपने क्षेत्र की खबरें तथा उचित दरों में विज्ञापन ( प्रचार ) हेतु सम्पर्क करें',
+  adContactEn: 'For news from your area and advertising (promotion) at reasonable rates, contact',
   donorForm: DEFAULT_DONOR_FORM,
 };
 
@@ -47,6 +54,7 @@ function sanitizeSettings(input) {
     if (key === 'donorForm') out[key] = sanitizeDonorForm(value);
     else if (typeof def === 'boolean') out[key] = !!value;
     else if (key === 'fixedQuoteId') out[key] = value === null || value === '' ? null : Number(value) || null;
+    else if (key === 'adPopupSeconds') out[key] = String(Math.min(30, Math.max(1, parseInt(value, 10) || 5)));
     else if (key === 'quoteMode') out[key] = value === 'fixed' ? 'fixed' : 'auto';
     else out[key] = String(value ?? '').slice(0, 5000);
   }

@@ -50,6 +50,17 @@ fs.writeFileSync(txtPath, 'hello');
   ok('YouTube subscribe card present', (await page.getAttribute('[data-testid="youtube-link"]', 'href')).includes('youtube.com'));
   ok('Blood donor highlight on homepage', await page.isVisible('[data-testid="blood-highlight"]'));
   ok('Weather section on homepage', await page.isVisible('[data-testid="weather-widget"]'));
+  ok('"Most Read" section removed', !(await page.content()).match(/Most Read|सबसे ज़्यादा पढ़ी गई/) && (await page.$('.trending-list')) === null);
+  ok('आज का विचार is a standalone section (not in sidebar)', await page.$eval('[data-testid="quote-widget"]', (el) => !el.closest('aside')));
+  ok('"Latest Published" grid present', (await page.textContent('[data-testid="latest-published"]')).includes('Latest Published') || (await page.textContent('[data-testid="latest-published"]')).includes('ताज़ा प्रकाशित'));
+  const strip = await page.textContent('[data-testid="ad-contact"]');
+  ok('Advertisement contact strip with +91 93899 25581', strip.includes('+91 93899 25581'), strip);
+  ok('Empty ad slot invites advertisers', (await page.getAttribute('[data-testid="ad-slot-home-top"]', 'href')) === 'tel:+919389925581');
+  await page.locator('#national').scrollIntoViewIfNeeded();
+  await page.waitForTimeout(1200);
+  const animStates = await page.$$eval('#national .news-card', (els) => els.map((e) => e.className));
+  ok('Cards get the motion system and finish their entrance animation', animStates.length > 0 && animStates.every((c) => c.includes('anim-card') && c.includes('anim-in')), animStates.join(' | '));
+  await page.evaluate(() => window.scrollTo(0, 0));
   ok('Thought of the day on homepage', await page.isVisible('[data-testid="quote-widget"]'));
   ok('Soar Special section shows 4 shows', (await page.$$('#soar-special [data-testid="show-card"]')).length === 4);
   ok('Uttarakhand & Pithoragarh sections exist', (await page.$('#uttarakhand')) && (await page.$('#pithoragarh')));
@@ -311,7 +322,13 @@ fs.writeFileSync(txtPath, 'hello');
   const epHref = await pub.getAttribute('[data-testid="episode-card"] a.video-thumb', 'href');
   ok('Episode thumbnail redirects to YouTube', epHref === 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', epHref);
   await pub.click('[data-testid="episode-card"] .episode-read');
-  await pub.waitForSelector('[data-testid="episode-player"]');
+  try {
+    await pub.waitForSelector('[data-testid="episode-player"]', { timeout: 10000 });
+  } catch (e) {
+    console.log('URL', pub.url());
+    await pub.screenshot({ path: path.join(OUT, 'fail-episode.png') });
+    throw e;
+  }
   ok('Episode page: video + written story together', (await pub.textContent('.article')).includes('Written story for the episode.'));
   await pub.goto(BASE + '/soar-special/siyasatnama');
   await pub.waitForSelector('.show-hero');
@@ -342,6 +359,96 @@ fs.writeFileSync(txtPath, 'hello');
   await pub.screenshot({ path: path.join(OUT, 'mobile-home.png') });
   await pub.setViewportSize({ width: 1366, height: 900 });
   await pub.screenshot({ path: path.join(OUT, 'desktop-home.png') });
+
+  // ---------------- ADVERTISEMENTS ----------------
+  await page.click('a[href="/admin/ads"]');
+  await page.waitForSelector('[data-testid="admin-ads"]');
+  const addAd = async (title, type, placement, link) => {
+    await page.click('[data-testid="crud-new"]');
+    await clearToasts();
+    await page.setInputFiles('[data-testid="f-image_url-input"]', pngPath);
+    await toast();
+    await page.selectOption('#f-ad_type', type);
+    await page.selectOption('#f-placement', placement);
+    await page.fill('#f-title_en', title);
+    await page.fill('#f-title_hi', title + ' हिं');
+    await page.fill('#f-advertiser', title + ' Store');
+    if (link) await page.fill('#f-link_url', link);
+    else await page.fill('#f-phone', '+91 93899 25581');
+    await clearToasts();
+    await page.click('[data-testid="crud-save"]');
+    return toast();
+  };
+  ok('Ad without image is rejected', await (async () => {
+    await page.click('[data-testid="crud-new"]');
+    await page.fill('#f-title_en', 'No image');
+    await clearToasts();
+    await page.click('[data-testid="crud-save"]');
+    const t = await toast();
+    await page.click('[data-testid="crud-form"] button:has-text("Cancel")');
+    return t.toLowerCase().includes('upload');
+  })());
+  ok('Paid ad (popup + banner) saves', (await addAd('Ad One', 'paid', 'both', 'https://example.com/one')).includes('saved'));
+  ok('Area ad (popup only) saves', (await addAd('Ad Two', 'area', 'popup', '')).includes('saved'));
+  await page.waitForSelector('tr:has-text("Ad Two")');
+  ok('Ads listed as Live', (await page.$$eval('[data-testid="ad-status"]', (e) => e.map((x) => x.textContent))).filter((x) => x === 'Live').length === 2);
+
+  await page.click('a[href="/admin/settings"]');
+  await page.waitForSelector('[data-testid="settings-form"]');
+  ok('Ad settings present (phone prefilled)', (await page.inputValue('#f-adPhone')) === '+91 93899 25581');
+
+  const adCtx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const ap = await adCtx.newPage();
+  await ap.route(/images\.unsplash\.com|i\.ytimg\.com|fonts\.g|open-meteo|youtube/, (r) => r.abort());
+  await ap.addInitScript(() => localStorage.setItem('soar-lang', 'en'));
+  await ap.goto(BASE + '/');
+  await ap.waitForSelector('[data-testid="hero-main"]');
+  await ap.waitForSelector('[data-testid="ad-slot-home-top"] img');
+  ok('Banner slot shows the banner ad', (await ap.getAttribute('[data-testid="ad-slot-home-top"]', 'href')).startsWith('/api/ads/'));
+  ok('No popup on first page load', (await ap.$('[data-testid="ad-popup"]')) === null);
+  const titles = [];
+  const navAndRead = async (sel) => {
+    await ap.click(sel);
+    await ap.waitForSelector('[data-testid="ad-popup"]');
+    titles.push(await ap.textContent('[data-testid="ad-popup-title"]'));
+  };
+  await navAndRead('[data-testid="hero-main"] .hero-main-title a');
+  ok('Popup ad appears when opening a news story (newest ad first, same order as admin list)', titles[0] === 'Ad Two', titles[0]);
+  ok('Popup shows 5-second countdown', (await ap.textContent('[data-testid="ad-timer"]')).includes('5'));
+  await ap.click('[data-testid="ad-close"]');
+  ok('X closes the popup', (await ap.$('[data-testid="ad-popup"]')) === null);
+  await navAndRead('a.nav-item-link[href="/pithoragarh"]');
+  await ap.click('[data-testid="ad-close"]');
+  await navAndRead('a.nav-item-link[href="/category/national"]');
+  ok('Ads rotate 1 by 1 and loop (Two → One → Two)', titles.join(',') === 'Ad Two,Ad One,Ad Two', titles.join(','));
+  await ap.waitForTimeout(5800);
+  ok('Popup closes automatically after 5 seconds', (await ap.$('[data-testid="ad-popup"]')) === null);
+  const go = await ap.request.get(BASE + '/api/ads/1/go', { maxRedirects: 0 });
+  ok('Ad click redirects to advertiser link', go.status() === 302 && go.headers().location === 'https://example.com/one');
+  await ap.goto(BASE + '/aaj-ka-vichar');
+  await ap.waitForSelector('[data-testid="quotes-archive"] .quote-card');
+  ok('आज का विचार page with previous thoughts', (await ap.$$('[data-testid="quotes-archive"] .quote-card')).length >= 3);
+  const firstSlug = await ap.evaluate(async () => (await (await fetch('/api/articles?limit=1')).json()).items[0].slug);
+  const share = await ap.request.get(BASE + '/api/share/' + encodeURIComponent(firstSlug), { maxRedirects: 0 });
+  ok('Share link has Open Graph preview tags', (await share.text()).includes('og:image'));
+  await ap.setViewportSize({ width: 390, height: 844 });
+  await ap.goto(BASE + '/');
+  await ap.waitForSelector('[data-testid="hero-main"]');
+  await ap.click('[data-testid="latest-published"] .latest-card-title a');
+  await ap.waitForSelector('[data-testid="ad-popup"]');
+  await ap.waitForTimeout(700);
+  await ap.screenshot({ path: path.join(OUT, 'mobile-ad-popup.png') });
+  await ap.click('[data-testid="ad-close"]');
+  await ap.goto(BASE + '/');
+  await ap.waitForSelector('[data-testid="quote-widget"]');
+  await ap.locator('[data-testid="quote-widget"]').scrollIntoViewIfNeeded();
+  await ap.waitForTimeout(900);
+  await ap.screenshot({ path: path.join(OUT, 'mobile-quote-latest.png') });
+  await adCtx.close();
+
+  await page.click('a[href="/admin/ads"]');
+  await page.waitForSelector('tr:has-text("Ad One")');
+  ok('Ad click counted in admin', (await page.locator('tr', { hasText: 'Ad One' }).locator('td').nth(6).textContent()).trim() === '1');
 
   // delete flows
   await page.click('a[href="/admin/videos"]');

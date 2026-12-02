@@ -5,6 +5,9 @@ import { categoryBySlug, districtBySlug } from '../data/constants';
 import { formatDate, pick, timeAgo } from '../utils/format';
 import SafeImage from './common/SafeImage';
 
+/** Stories published in the last 12 hours get an attention-grabbing NEW badge. */
+export const isNew = (article) => article && article.published_at && Date.now() - new Date(article.published_at).getTime() < 12 * 3600 * 1000;
+
 export function articleLabel(article, lang) {
   if (article.district && article.district !== 'pithoragarh') {
     const d = districtBySlug(article.district);
@@ -19,7 +22,7 @@ export function articleLabel(article, lang) {
  * Headlines are never drawn on top of images.
  */
 const NewsCard = ({ article, variant = 'card', showSummary = true }) => {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   if (!article) return null;
   const title = pick(article, 'title', language);
   const summary = pick(article, 'summary', language);
@@ -55,6 +58,7 @@ const NewsCard = ({ article, variant = 'card', showSummary = true }) => {
     <article className="news-card">
       <Link to={href} className="news-card-img" tabIndex={-1} aria-hidden="true">
         <SafeImage src={article.image_url} alt="" />
+        {isNew(article) && <span className="new-badge">{t('newBadge')}</span>}
       </Link>
       <div className="news-card-body">
         <span className="news-label">{label}</span>

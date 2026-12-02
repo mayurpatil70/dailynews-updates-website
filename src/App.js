@@ -3,6 +3,11 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { ThemeProvider } from './context/ThemeContext';
 import { LanguageProvider } from './context/LanguageContext';
 import { SiteProvider } from './context/SiteContext';
+import { AdsProvider } from './context/AdsContext';
+import AdInterstitial from './components/ads/AdInterstitial';
+import AdContactStrip from './components/ads/AdContactStrip';
+import QuotesPage from './pages/QuotesPage';
+import { useCardMotion } from './utils/motion';
 import TopBar from './components/Header/TopBar';
 import Navbar from './components/Header/Navbar';
 import Footer from './components/Footer/Footer';
@@ -33,12 +38,15 @@ const PublicLayout = ({ children }) => (
     <TopBar />
     <Navbar />
     <main id="main" className="site-main">{children}</main>
+    <div className="container-xl"><AdContactStrip /></div>
     <Footer />
+    <AdInterstitial />
   </>
 );
 
 export const AppRoutes = () => {
   const { pathname } = useLocation();
+  useCardMotion();
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return (
       <Suspense fallback={<Loader />}>
@@ -61,6 +69,8 @@ export const AppRoutes = () => {
         <Route path="/soar-special" element={<SoarSpecialPage />} />
         <Route path="/soar-special/:show" element={<ShowPage />} />
         <Route path="/soar-special/:show/:slug" element={<EpisodePage />} />
+        <Route path="/aaj-ka-vichar" element={<QuotesPage />} />
+        <Route path="/thought-of-the-day" element={<QuotesPage />} />
         <Route path="/blood-donors" element={<BloodDonorsPage />} />
         <Route path="/blood-donors/:group" element={<BloodDonorsPage />} />
         <Route path="/about-us" element={<AboutPage />} />
@@ -77,10 +87,12 @@ const App = () => (
   <ThemeProvider>
     <LanguageProvider>
       <SiteProvider>
-        <BrowserRouter>
-          <ScrollToTop />
-          <AppRoutes />
-        </BrowserRouter>
+        <AdsProvider>
+          <BrowserRouter>
+            <ScrollToTop />
+            <AppRoutes />
+          </BrowserRouter>
+        </AdsProvider>
       </SiteProvider>
     </LanguageProvider>
   </ThemeProvider>

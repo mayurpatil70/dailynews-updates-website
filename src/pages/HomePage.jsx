@@ -13,6 +13,9 @@ import SectionHeader from '../components/SectionHeader';
 import WeatherWidget from '../components/WeatherWidget';
 import QuoteWidget from '../components/QuoteWidget';
 import SocialSection from '../components/SocialSection';
+import LatestPublished from '../components/LatestPublished';
+import AdBanner from '../components/ads/AdBanner';
+import AdContactStrip from '../components/ads/AdContactStrip';
 import VideoCard from '../components/VideoCard';
 import EpisodeCard from '../components/EpisodeCard';
 import ShowCard from '../components/ShowCard';
@@ -54,6 +57,18 @@ const HomePage = () => {
         <>
           <HeroFeatured stories={data.featured} />
 
+          <div className="my-4"><AdBanner slot="home-top" /></div>
+
+          {settings.showQuote !== false && (
+            <div className="my-4"><QuoteWidget /></div>
+          )}
+
+          {settings.showLatest !== false && (
+            <div className="my-4"><LatestPublished items={data.latest} /></div>
+          )}
+
+          <AdContactStrip />
+
           {settings.showBloodDonors !== false && (
             <div className="my-4"><BloodDonorHighlight /></div>
           )}
@@ -69,6 +84,8 @@ const HomePage = () => {
                 </div>
                 <LeadBlock items={data.uttarakhand} />
               </section>
+
+              <div className="mb-4"><AdBanner slot="home-mid" /></div>
 
               <section className="home-section" id="pithoragarh">
                 <SectionHeader title={t('pithoragarhNews')} icon="bi-pin-map-fill" to="/pithoragarh" />
@@ -126,15 +143,7 @@ const HomePage = () => {
             <aside className="col-lg-4">
               <div className="sidebar-sticky d-flex flex-column gap-3">
                 {settings.showWeather !== false && <WeatherWidget />}
-                {settings.showQuote !== false && <QuoteWidget />}
-                <section className="widget">
-                  <h2 className="widget-title"><i className="bi bi-fire"></i>{t('mostRead')}</h2>
-                  <ol className="trending-list">
-                    {data.trending.map((a) => (
-                      <li key={a.id}><NewsCard article={a} variant="mini" /></li>
-                    ))}
-                  </ol>
-                </section>
+                <AdBanner slot="home-side" variant="tall" />
               </div>
             </aside>
           </div>

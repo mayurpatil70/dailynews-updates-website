@@ -10,6 +10,7 @@ const NAV = [
   { to: '/admin/shows', icon: 'bi-collection-play-fill', label: 'Soar Special Shows' },
   { to: '/admin/episodes', icon: 'bi-play-btn-fill', label: 'Episodes' },
   { to: '/admin/videos', icon: 'bi-youtube', label: 'YouTube Videos' },
+  { to: '/admin/ads', icon: 'bi-megaphone-fill', label: 'Advertisements' },
   { to: '/admin/quotes', icon: 'bi-chat-quote-fill', label: 'Daily Quotes' },
   { to: '/admin/donors', icon: 'bi-droplet-fill', label: 'Blood Donors' },
   { to: '/admin/donor-form', icon: 'bi-ui-checks', label: 'Donor Form Builder' },

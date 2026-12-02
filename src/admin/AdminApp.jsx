@@ -9,6 +9,7 @@ import BreakingAdmin from './pages/Breaking';
 import { EpisodesAdmin, ShowsAdmin } from './pages/SoarSpecial';
 import VideosAdmin from './pages/Videos';
 import QuotesAdmin from './pages/Quotes';
+import AdsAdmin from './pages/Ads';
 import DonorsAdmin from './pages/Donors';
 import DonorFormBuilder from './pages/DonorFormBuilder';
 import SettingsAdmin from './pages/Settings';
@@ -29,6 +30,7 @@ const Gate = () => {
         <Route path="episodes" element={<EpisodesAdmin />} />
         <Route path="videos" element={<VideosAdmin />} />
         <Route path="quotes" element={<QuotesAdmin />} />
+        <Route path="ads" element={<AdsAdmin />} />
         <Route path="donors" element={<DonorsAdmin />} />
         <Route path="donor-form" element={<DonorFormBuilder />} />
         <Route path="settings" element={<SettingsAdmin />} />

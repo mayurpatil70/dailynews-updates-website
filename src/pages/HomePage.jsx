@@ -14,6 +14,7 @@ import QuoteWidget from '../components/QuoteWidget';
 import SocialSection from '../components/SocialSection';
 import LatestPublished from '../components/LatestPublished';
 import AdBanner from '../components/ads/AdBanner';
+import TopAdSlider from '../components/ads/TopAdSlider';
 import VideoCard from '../components/VideoCard';
 import EpisodeCard from '../components/EpisodeCard';
 import ShowCard from '../components/ShowCard';
@@ -46,12 +47,28 @@ const CardGrid = ({ items }) => {
   );
 };
 
+/** Two-up story list used inside the पर्यटन section (मंदिर | अन्य पर्यटन स्थल). */
+const TourismColumn = ({ title, icon, to, items, testid }) => (
+  <div className="col-lg-6" data-testid={testid}>
+    <div className="tourism-col">
+      <Link to={to} className="tourism-col-head"><i className={`bi ${icon}`}></i>{title}<i className="bi bi-arrow-right ms-auto"></i></Link>
+      {items && items.length ? (
+        <div className="row g-3">
+          {items.slice(0, 2).map((a) => <div className="col-sm-6" key={a.id}><NewsCard article={a} /></div>)}
+          {items.slice(2, 4).map((a) => <div className="col-12" key={a.id}><NewsCard article={a} variant="list" /></div>)}
+        </div>
+      ) : <EmptyState />}
+    </div>
+  </div>
+);
+
 const Ad = ({ slot }) => <div className="my-4"><AdBanner slot={slot} /></div>;
 
 /**
  * Homepage order (top bar, navbar and breaking news stay as they are):
  * Header ad · ताज़ा प्रकाशित · आज का विचार · ad · पिथौरागढ़ की खबरें · रक्तदाता अभियान · ad · उत्तराखंड की खबरें ·
- * सोर स्पेशल · हेल्थ · आपकी कलम · संस्कृति · मौसम · ad · हमसे जुड़ें · नवीनतम YouTube वीडियो · ad
+ * सोर स्पेशल · हेल्थ · आपकी कलम · संस्कृति · पर्यटन (मंदिर, अन्य पर्यटन स्थल) · मौसम · ad · हमसे जुड़ें · नवीनतम YouTube वीडियो · ad
+ * The header ad is the rotating top slider (3 slides, 3 s) when the admin has marked ads for it.
  * Every section can be switched off in Admin → Site Settings → Homepage.
  */
 const HomePage = () => {
@@ -69,7 +86,7 @@ const HomePage = () => {
     <div className="home container-xl py-3">
       <BreakingTicker />
 
-      <div className="my-3"><AdBanner slot="home-header" /></div>
+      <div className="my-3"><TopAdSlider /></div>
 
       {loading && <Loader />}
       {error && <ErrorState onRetry={reload} />}
@@ -156,6 +173,17 @@ const HomePage = () => {
             <section className="home-section" id="sanskriti" data-testid="home-sanskriti">
               <SectionHeader title={t('sanskritiNews')} icon="bi-flower1" to="/category/sanskriti" />
               <CardGrid items={data.sanskriti} />
+            </section>
+          )}
+
+          {show('showParyatan') && (
+            <section className="home-section" id="paryatan" data-testid="home-paryatan">
+              <SectionHeader title={t('paryatanNews')} icon="bi-signpost-split-fill" to="/paryatan" />
+              <p className="text-muted small mt-n2">{t('paryatanSub')}</p>
+              <div className="row g-4">
+                <TourismColumn title={t('mandir')} icon="bi-bank" to="/category/mandir" items={data.mandir} testid="home-mandir" />
+                <TourismColumn title={t('otherTouristPlaces')} icon="bi-image-alt" to="/category/paryatan-sthal" items={data.paryatanSthal} testid="home-paryatan-sthal" />
+              </div>
             </section>
           )}
 

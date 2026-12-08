@@ -17,7 +17,7 @@ export async function uploadImageFile(file) {
 const isValidUrl = (v) => {
   try {
     const u = new URL(v);
-    return u.protocol === 'https:' || u.protocol === 'http:';
+    return u.protocol === 'https:';
   } catch (e) {
     return false;
   }

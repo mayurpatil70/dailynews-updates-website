@@ -18,8 +18,11 @@ The whole site is bilingual (**Hindi default**, switch to English with the EN / 
 
 ## Homepage, SEO & site tools
 
-- **Homepage order:** navbar → Breaking News → header ad → ताज़ा प्रकाशित → आज का विचार → ad → पिथौरागढ़ → रक्तदाता अभियान → ad → उत्तराखंड → सोर स्पेशल → हेल्थ → आपकी कलम → संस्कृति → मौसम → ad → हमसे जुड़ें → YouTube videos → ad. Each section can be hidden in *Site Settings → Homepage sections*.
-- **New categories:** Health (`/category/health`) and Culture (`/category/sanskriti`).
+- **Homepage order:** navbar → Breaking News → header ad → ताज़ा प्रकाशित → आज का विचार → ad → पिथौरागढ़ → रक्तदाता अभियान → ad → उत्तराखंड → सोर स्पेशल → हेल्थ → आपकी कलम → संस्कृति → पर्यटन (मंदिर · अन्य पर्यटन स्थल) → मौसम → ad → हमसे जुड़ें → YouTube videos → ad. Each section can be hidden in *Site Settings → Homepage sections*.
+- **New categories:** Health (`/category/health`), Culture (`/category/sanskriti`) and Tourism (`/paryatan`), which groups Temples (`/category/mandir`) and Other Tourist Places (`/category/paryatan-sthal`).
+- **Top ad slider:** tick *Show in the homepage top slider* on up to 3 ads. They rotate every 3 seconds below Breaking News; the count and speed are set in Site Settings.
+- **Tap an ad to call:** every advertisement (slider, banner slots, popup, empty "advertise here" slots, contact strip) opens a popup with **Call** and **WhatsApp** buttons, plus **Visit website** when the ad has a link. Taps are counted as clicks.
+- **Soar Special shows** can be added and deleted in admin; a show that still has episodes cannot be deleted.
 - **Clean start:** no demo stories or stock images. Every photo and story comes from the admin. The v4 migration removes the old demo stories from existing databases.
 - **Photos & YouTube inside stories:** use the *Insert photo* and *Insert YouTube video* buttons in the article editor. They add `[photo: …]` and `[youtube: …]` lines between paragraphs.
 - **SEO / GEO / AEO:** per-page titles and descriptions, canonical URL, Open Graph and Twitter cover image, JSON-LD (NewsMediaOrganization, WebSite, NewsArticle, BreadcrumbList, FAQPage, VideoObject). The site also serves `/sitemap.xml`, `/news-sitemap.xml`, `/robots.txt` and `/llms.txt`.
@@ -27,6 +30,12 @@ The whole site is bilingual (**Hindi default**, switch to English with the EN / 
 - **Pages:** About (with FAQ), Contact, Advertise with us, Privacy policy, Terms & conditions and Disclaimer. Page texts can be edited in *Site Settings → Pages*.
 - **Forms:** browser and server validation, a hidden honeypot field, a minimum fill time and per-IP rate limits. Contact and advertise messages arrive in *Admin → Messages*.
 - **Analytics:** anonymous, cookie-free page-view counts, shown in *Admin → Analytics* (views, visitors, top pages, sources, devices). You can also add a Google Analytics 4 ID in Site Settings.
+- **Security:**
+  - Changing the admin password logs out every other device.
+  - The dashboard warns while the default password is in use.
+  - Links refuse `javascript:` and `//host` (no open redirects).
+  - Rate limits can't be bypassed with a fake `X-Forwarded-For` header. When self-hosting behind nginx, set `TRUST_PROXY=1`.
+  - Security headers (CSP frame-ancestors, HSTS, nosniff) are sent on every response.
 - **Low-FPS devices:** slow phones (or below 40 fps while scrolling) switch to `html.low-perf`, which turns off card animations and hover effects.
 
 ## Admin CMS — `/admin`

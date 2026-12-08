@@ -18,6 +18,11 @@ class HttpError extends Error {
 }
 const bad = (msg, details) => new HttpError(400, msg, details);
 
+/** Links admins may enter: https?://, tel:, or a site path. "//host" and "/\\host" (protocol-relative → open redirect) are refused. */
+const LINK_RE = /^(https?:\/\/[^\s"'<>]+|tel:\+?[\d\s-]{6,20}|\/(?![/\\])[^\s"'<>]*)$/i;
+const PAGE_LINK_RE = /^(https?:\/\/[^\s"'<>]+|\/(?![/\\])[^\s"'<>]*)$/i;
+const credsOf = (all) => (process.env.ADMIN_RESET_CREDENTIALS === '1' ? null : all.admin_credentials);
+
 // ---------------------------------------------------------------- request helpers
 async function readBody(req) {
   if (req.body !== undefined && req.body !== null && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
@@ -43,6 +48,11 @@ async function readBody(req) {
 function send(res, status, payload, headers = {}) {
   res.statusCode = status;
   for (const [k, v] of Object.entries(headers)) res.setHeader(k, v);
+  if (res.headOnly) {
+    if (!headers['Content-Type'] && !Buffer.isBuffer(payload) && typeof payload !== 'string') res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.end();
+    return;
+  }
   if (Buffer.isBuffer(payload) || typeof payload === 'string') {
     res.end(payload);
     return;
@@ -57,6 +67,13 @@ function requireAdmin(req) {
   const payload = auth.verifyToken(token);
   if (!payload) throw new HttpError(401, 'Unauthorized: please log in again');
   return payload;
+}
+
+/** A token stays valid only while the password it was issued under is unchanged. */
+async function checkTokenVersion(db, payload) {
+  const rows = await db.query("SELECT value FROM settings WHERE key = 'admin_credentials'");
+  const stored = process.env.ADMIN_RESET_CREDENTIALS === '1' ? null : rows[0] && rows[0].value;
+  if (payload.cv !== auth.credentialVersion(stored)) throw new HttpError(401, 'Your session ended because the password was changed. Please log in again.');
 }
 
 // ---------------------------------------------------------------- settings
@@ -191,7 +208,7 @@ const RESOURCES = {
     async prepare(db, data, existing) {
       const merged = { ...(existing || {}), ...data };
       if (!merged.text_hi && !merged.text_en) throw bad('Breaking news text is required');
-      if (data.link_url && !/^(https?:\/\/|\/)/.test(data.link_url)) throw bad('Link must start with http(s):// or /');
+      if (data.link_url && !PAGE_LINK_RE.test(data.link_url)) throw bad('Link must start with https:// or / (a page on this site)', { link_url: 'Use https://… or /page' });
       if (data.article_id) {
         const rows = await db.query('SELECT 1 FROM articles WHERE id = $1', [data.article_id]);
         if (!rows.length) throw bad('Linked article does not exist');
@@ -203,18 +220,29 @@ const RESOURCES = {
   shows: {
     table: 'shows',
     pk: 'slug',
-    noCreate: true,
-    noDelete: true,
     order: 'sort_order ASC',
     fields: {
-      name_hi: 'text', name_en: 'text', tagline_hi: 'text', tagline_en: 'text', description_hi: 'long',
+      slug: 'text', name_hi: 'text', name_en: 'text', tagline_hi: 'text', tagline_en: 'text', description_hi: 'long',
       description_en: 'long', image_url: 'image', youtube_playlist_url: 'text', sort_order: 'int',
     },
-    async prepare(db, data) {
-      if ('name_en' in data && !data.name_en) throw bad('Show name (English) is required');
-      if ('name_hi' in data && !data.name_hi) throw bad('Show name (Hindi) is required');
+    async prepare(db, data, existing) {
+      const merged = { ...(existing || {}), ...data };
+      if (!String(merged.name_en || '').trim()) throw bad('Show name (English) is required', { name_en: 'Required' });
+      if (!String(merged.name_hi || '').trim()) throw bad('Show name (Hindi) is required', { name_hi: 'Required' });
+      if (data.youtube_playlist_url && !/^https:\/\/(www\.|m\.)?youtube\.com\//i.test(data.youtube_playlist_url)) {
+        throw bad('Playlist link must be a https://www.youtube.com/… link', { youtube_playlist_url: 'Use a YouTube link' });
+      }
+      if (existing) {
+        delete data.slug; // the page address of an existing show stays the same (episodes link to it)
+      } else {
+        data.slug = await uniqueSlug(db, 'shows', U.slugify(data.slug || merged.name_en || merged.name_hi));
+      }
       if ('sort_order' in data && data.sort_order === null) data.sort_order = 0;
       return data;
+    },
+    async beforeDelete(db, slug) {
+      const rows = await db.query('SELECT count(*)::int AS n FROM episodes WHERE show_slug = $1', [slug]);
+      if (rows[0].n) throw new HttpError(409, `This show still has ${rows[0].n} episode(s). Delete them or move them to another show first.`);
     },
   },
   episodes: {
@@ -227,7 +255,8 @@ const RESOURCES = {
     },
     async prepare(db, data, existing) {
       const merged = { ...(existing || {}), ...data };
-      if (!C.SHOWS.includes(merged.show_slug)) throw bad('Please choose a valid Soar Special show');
+      const show = await db.query('SELECT 1 FROM shows WHERE slug = $1', [merged.show_slug || '']);
+      if (!show.length) throw bad('Please choose a valid Soar Special show', { show_slug: 'Choose a show' });
       if (!merged.title_hi && !merged.title_en) throw bad('Episode title is required (Hindi or English)');
       if ('youtube_url' in data || !existing) {
         const id = U.parseYouTubeId(merged.youtube_url);
@@ -263,14 +292,19 @@ const RESOURCES = {
     order: 'sort_order ASC, id DESC',
     fields: {
       title_hi: 'text', title_en: 'text', image_url: 'image', link_url: 'text', ad_type: 'text', area: 'text',
-      advertiser: 'text', phone: 'text', placement: 'text', start_date: 'date', end_date: 'date', is_active: 'bool', sort_order: 'int',
+      advertiser: 'text', phone: 'text', whatsapp: 'text', placement: 'text', top_slider: 'bool',
+      start_date: 'date', end_date: 'date', is_active: 'bool', sort_order: 'int',
     },
     async prepare(db, data, existing) {
       const merged = { ...(existing || {}), ...data };
-      if (!merged.image_url) throw bad('Please upload the advertisement image');
+      if (!merged.image_url) throw bad('Please upload the advertisement image', { image_url: 'Please upload an image' });
       if (!['area', 'paid'].includes(merged.ad_type || 'paid')) throw bad('Ad type must be area or paid');
-      if (!['popup', 'banner', 'both'].includes(merged.placement || 'both')) throw bad('Placement must be popup, banner or both');
-      if (data.link_url && !/^(https?:\/\/|tel:|\/)/.test(data.link_url)) throw bad('Link must start with https://, tel: or /');
+      if (!['popup', 'banner', 'both', 'none'].includes(merged.placement || 'both')) throw bad('Placement must be popup, banner, both or none');
+      if (merged.placement === 'none' && !merged.top_slider) throw bad('Choose where to show this ad (top slider, banner slots or popup)', { placement: 'Pick at least one place' });
+      if (data.link_url && !LINK_RE.test(data.link_url)) throw bad('Link must start with https://, tel: or / (a page on this site)', { link_url: 'Use https://…, tel:… or /page' });
+      for (const k of ['phone', 'whatsapp']) {
+        if (data[k] && !/^\+?[\d\s-]{10,16}$/.test(data[k])) throw bad('Enter a valid phone number', { [k]: 'Enter a valid phone number' });
+      }
       if (merged.start_date && merged.end_date && merged.end_date < merged.start_date) throw bad('End date must be after start date');
       if ('sort_order' in data && data.sort_order === null) data.sort_order = 0;
       return data;
@@ -401,7 +435,8 @@ async function listArticles(db, q = {}) {
     params.push(v);
     where.push(sql.replace('?', `$${params.length}`));
   };
-  if (q.category && q.category !== 'all') add('category = ?', q.category);
+  if (q.category === 'paryatan') add('category = ANY(?::text[])', C.TOURISM);
+  else if (q.category && q.category !== 'all') add('category = ?', q.category);
   if (q.district) add('district = ?', q.district);
   if (q.featured === '1') where.push('is_featured = true');
   if (q.date && /^\d{4}-\d{2}-\d{2}$/.test(q.date)) add("to_char(published_at AT TIME ZONE 'Asia/Kolkata', 'YYYY-MM-DD') = ?", q.date);
@@ -518,7 +553,18 @@ function limit(bucket, key, max, windowMs, message) {
   if (buckets.size > 20000) buckets.clear();
   if (rec.n > max) throw new HttpError(429, message);
 }
-const clientIp = (req) => String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'local').split(',')[0].trim();
+/**
+ * Visitor IP for rate limits. X-Forwarded-For can be typed by anyone, so it is only trusted behind a proxy that sets it:
+ * Vercel (x-real-ip / x-forwarded-for are overwritten there) or TRUST_PROXY=1 when self-hosting behind nginx etc.
+ */
+const clientIp = (req) => {
+  const h = req.headers || {};
+  if (process.env.VERCEL || process.env.TRUST_PROXY === '1') {
+    const v = h['x-real-ip'] || String(h['x-forwarded-for'] || '').split(',')[0];
+    if (v && String(v).trim()) return String(v).trim();
+  }
+  return String((req.socket && req.socket.remoteAddress) || 'local');
+};
 function throttle(ip) {
   limit('login', ip, 20, 10 * 60 * 1000, 'Too many login attempts. Try again in a few minutes.');
 }
@@ -602,12 +648,14 @@ route('GET', '/api/bootstrap', async ({ db }) => {
 });
 
 route('GET', '/api/home', async ({ db }) => {
-  const [pithoragarh, uttarakhand, health, aapkiKalam, sanskriti, latest, episodes] = await Promise.all([
+  const [pithoragarh, uttarakhand, health, aapkiKalam, sanskriti, mandir, paryatanSthal, latest, episodes] = await Promise.all([
     listArticles(db, { category: 'pithoragarh', limit: 7 }),
     listArticles(db, { category: 'uttarakhand', limit: 7 }),
     listArticles(db, { category: 'health', limit: 4 }),
     listArticles(db, { category: 'aapki-kalam', limit: 4 }),
     listArticles(db, { category: 'sanskriti', limit: 4 }),
+    listArticles(db, { category: 'mandir', limit: 4 }),
+    listArticles(db, { category: 'paryatan-sthal', limit: 4 }),
     listArticles(db, { limit: 6 }),
     db.query(`SELECT e.id, e.show_slug, e.slug, e.title_hi, e.title_en, e.description_hi, e.description_en, e.youtube_url,
                 e.youtube_id, e.thumbnail_url, e.episode_date, e.episode_number
@@ -620,17 +668,20 @@ route('GET', '/api/home', async ({ db }) => {
     health: health.items,
     aapkiKalam: aapkiKalam.items,
     sanskriti: sanskriti.items,
+    mandir: mandir.items,
+    paryatanSthal: paryatanSthal.items,
     episodes,
   };
 });
 
 route('GET', '/api/articles', async ({ db, query }) => listArticles(db, query));
 
-route('GET', '/api/articles/:slug', async ({ db, params }) => {
+route('GET', '/api/articles/:slug', async ({ db, params, req }) => {
   const key = decodeURIComponent(params.slug);
   const byId = /^\d+$/.test(key);
+  const inc = String(req.method).toUpperCase() === 'HEAD' ? 0 : 1;
   const rows = await db.query(
-    `UPDATE articles SET views = views + 1 WHERE ${byId ? 'id = $1::int' : 'slug = $1'} AND is_published = true RETURNING *`,
+    `UPDATE articles SET views = views + ${inc} WHERE ${byId ? 'id = $1::int' : 'slug = $1'} AND is_published = true RETURNING *`,
     [key]
   );
   if (!rows.length) throw new HttpError(404, 'Article not found');
@@ -685,7 +736,7 @@ route('GET', '/api/ads', async ({ db }) => {
   if (settings.adsEnabled === false) return [];
   const today = U.istToday();
   return db.query(
-    `SELECT id, title_hi, title_en, image_url, link_url, ad_type, area, advertiser, phone, placement, sort_order
+    `SELECT id, title_hi, title_en, image_url, link_url, ad_type, area, advertiser, phone, whatsapp, placement, top_slider, sort_order
      FROM ads WHERE is_active = true AND (start_date = '' OR start_date <= $1) AND (end_date = '' OR end_date >= $1)
      ORDER BY sort_order ASC, id DESC LIMIT 50`,
     [today]
@@ -693,13 +744,22 @@ route('GET', '/api/ads', async ({ db }) => {
 });
 
 // Click tracking + redirect for ads
-route('GET', '/api/ads/:id/go', async ({ db, params }) => {
+route('GET', '/api/ads/:id/go', async ({ db, params, req }) => {
   if (!/^\d+$/.test(params.id)) throw new HttpError(404, 'Not found');
-  const rows = await db.query('UPDATE ads SET clicks = clicks + 1 WHERE id = $1 RETURNING link_url, phone', [params.id]);
+  const count = String(req.method).toUpperCase() !== 'HEAD' && !seo.isBot(req.headers['user-agent']);
+  const rows = await db.query(`UPDATE ads SET clicks = clicks + ${count ? 1 : 0} WHERE id = $1 RETURNING link_url, phone`, [params.id]);
   if (!rows.length) throw new HttpError(404, 'Not found');
   let target = rows[0].link_url || (rows[0].phone ? `tel:${rows[0].phone.replace(/[^+\d]/g, '')}` : '/');
-  if (!/^(https?:\/\/|tel:|\/)/.test(target)) target = '/';
+  if (!LINK_RE.test(target)) target = '/';
   return { __raw: '', status: 302, headers: { Location: target, 'Cache-Control': 'no-store' } };
+});
+
+// Counts a Call / WhatsApp tap on an advertisement (the reader's phone opens the dialer or WhatsApp directly).
+route('POST', '/api/ads/:id/click', async ({ db, params, req }) => {
+  if (!/^\d+$/.test(params.id)) throw new HttpError(404, 'Not found');
+  limit('adclick', `${clientIp(req)}:${params.id}`, 10, 10 * 60 * 1000, 'Too many requests');
+  await db.query('UPDATE ads SET clicks = clicks + 1 WHERE id = $1 AND is_active', [params.id]);
+  return { ok: true };
 });
 
 // Share page: Open Graph preview for WhatsApp/Facebook/X, then forwards readers to the article.
@@ -845,7 +905,8 @@ route('POST', '/api/admin/login', async ({ db, body, req }) => {
   if (!auth.checkCredentials(username, password, all.admin_credentials)) {
     throw new HttpError(401, 'Invalid username or password');
   }
-  return { token: auth.issueToken(username), username, role: 'superadmin' };
+  const stored = credsOf(all);
+  return { token: auth.issueToken(username, stored), username, role: 'superadmin', usingDefaultPassword: auth.usingDefaultPassword(all.admin_credentials) };
 });
 
 route('GET', '/api/admin/me', async ({ user }) => ({ username: user.u, role: user.role }));
@@ -861,8 +922,10 @@ route('PUT', '/api/admin/password', async ({ db, body, user }) => {
   if (newPassword.length < 8) throw bad('New password must be at least 8 characters');
   if (newPassword.length > 200) throw bad('New password is too long');
   if (body.confirmPassword !== undefined && body.confirmPassword !== newPassword) throw bad('New passwords do not match');
-  await saveSetting(db, 'admin_credentials', { username: newUsername, ...auth.hashPassword(newPassword), updated_at: new Date().toISOString() });
-  return { ok: true, username: newUsername };
+  const creds = { username: newUsername, ...auth.hashPassword(newPassword), updated_at: new Date().toISOString() };
+  await saveSetting(db, 'admin_credentials', creds);
+  // other devices are logged out; this one gets a fresh token
+  return { ok: true, username: newUsername, token: auth.issueToken(newUsername, credsOf({ admin_credentials: creds })) };
 });
 
 // Reset login back to the default username/password (requires the current password).
@@ -872,7 +935,7 @@ route('POST', '/api/admin/password/reset', async ({ db, body, user }) => {
     throw bad('Current password is incorrect');
   }
   await db.query("DELETE FROM settings WHERE key = 'admin_credentials'");
-  return { ok: true, username: auth.DEFAULT_USERNAME };
+  return { ok: true, username: auth.DEFAULT_USERNAME, token: auth.issueToken(auth.DEFAULT_USERNAME, null) };
 });
 
 route('GET', '/api/admin/account', async ({ db, user }) => {
@@ -881,6 +944,7 @@ route('GET', '/api/admin/account', async ({ db, user }) => {
   return {
     username: user.u,
     usingDefault: !stored || !stored.username || process.env.ADMIN_RESET_CREDENTIALS === '1',
+    usingDefaultPassword: auth.usingDefaultPassword(stored),
     passwordUpdatedAt: (stored && stored.updated_at) || null,
   };
 });
@@ -910,7 +974,12 @@ route('GET', '/api/admin/stats', async ({ db }) => {
 
 route('GET', '/api/admin/settings', async ({ db }) => loadSettings(db));
 route('PUT', '/api/admin/settings', async ({ db, body }) => {
-  const clean = sanitizeSettings(body);
+  let clean;
+  try {
+    clean = sanitizeSettings(body);
+  } catch (err) {
+    throw bad(err.message, err.field ? { [err.field]: err.message } : undefined);
+  }
   if (clean.weatherDistrict && !C.ALL_DISTRICTS.includes(clean.weatherDistrict)) throw bad('Invalid weather district');
   for (const [k, v] of Object.entries(clean)) await saveSetting(db, k, v);
   return loadSettings(db);
@@ -970,8 +1039,10 @@ route('GET', '/api/admin/articles', async ({ db, query }) => {
     params.push(`%${String(query.q).slice(0, 100)}%`);
     where.push(`(title_hi ILIKE $${params.length} OR title_en ILIKE $${params.length} OR author_hi ILIKE $${params.length} OR author_en ILIKE $${params.length})`);
   }
+  // the list leaves out the story text (it can be large); the editor loads the full row when a story is opened
   return db.query(
-    `SELECT * FROM articles ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY published_at DESC, id DESC LIMIT 500`,
+    `SELECT ${LIST_COLS}, is_published, seo_title, seo_description, created_at FROM articles
+     ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY published_at DESC, id DESC LIMIT 3000`,
     params
   );
 });
@@ -1001,7 +1072,10 @@ for (const name of Object.keys(RESOURCES)) {
   }
   route('PUT', `/api/admin/${name}/:id`, async ({ db, params, body }) => updateRow(db, name, params.id, body));
   if (!cfg.noDelete) {
-    route('DELETE', `/api/admin/${name}/:id`, async ({ db, params }) => deleteRow(db, name, params.id));
+    route('DELETE', `/api/admin/${name}/:id`, async ({ db, params }) => {
+      if (cfg.beforeDelete) await cfg.beforeDelete(db, params.id);
+      return deleteRow(db, name, params.id);
+    });
   }
 }
 
@@ -1021,7 +1095,12 @@ async function handler(req, res) {
     url.searchParams.set('path', pathname);
     pathname = '/api/og';
   }
-  const method = (req.method || 'GET').toUpperCase();
+  let method = (req.method || 'GET').toUpperCase();
+  if (method === 'HEAD') {
+    // link checkers and crawlers: same headers as GET, no body
+    method = 'GET';
+    res.headOnly = true;
+  }
 
   if (method === 'OPTIONS') return send(res, 204, '');
 
@@ -1038,6 +1117,7 @@ async function handler(req, res) {
     const body = ['POST', 'PUT', 'PATCH'].includes(method) ? await readBody(req) : {};
     await ensureSchema();
     const db = getDb();
+    if (user) await checkTokenVersion(db, user);
     const result = await match.handler({ db, req, params, query, body, user });
     if (result && result.__raw !== undefined) return send(res, result.status || 200, result.__raw, result.headers);
     const headers = { 'Cache-Control': 'no-store' };

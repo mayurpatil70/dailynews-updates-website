@@ -38,6 +38,8 @@ export const BOOT = {
 export const HOME = {
   latest: [ARTICLE], pithoragarh: [], uttarakhand: [ARTICLE], health: [{ ...ARTICLE, id: 2, slug: 'health-story', category: 'health', district: null, title_en: 'Health Story', title_hi: 'हेल्थ खबर' }],
   aapkiKalam: [], sanskriti: [{ ...ARTICLE, id: 4, slug: 'culture-story', category: 'sanskriti', district: null, title_en: 'Culture Story', title_hi: 'संस्कृति खबर' }],
+  mandir: [{ ...ARTICLE, id: 5, slug: 'temple-story', category: 'mandir', district: null, title_en: 'Patal Bhuvaneshwar', title_hi: 'पाताल भुवनेश्वर मंदिर' }],
+  paryatanSthal: [],
   episodes: [{ id: 3, show_slug: 'wardat', slug: 'ep-1', title_en: 'Episode 1', title_hi: 'एपिसोड 1', youtube_id: 'dQw4w9WgXcQ', youtube_url: 'https://youtu.be/dQw4w9WgXcQ', episode_date: '2026-12-01' }],
 };
 

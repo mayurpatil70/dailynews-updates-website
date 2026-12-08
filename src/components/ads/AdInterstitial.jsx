@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSite } from '../../context/SiteContext';
-import { adHref, takeNextAdIndex, useAds } from '../../context/AdsContext';
+import { adHref, takeNextAdIndex, trackAdTap, useAds } from '../../context/AdsContext';
+import { telHref, waHref } from '../../utils/phone';
 import { pick } from '../../utils/format';
 
 /**
@@ -11,7 +12,7 @@ import { pick } from '../../utils/format';
  */
 const AdInterstitial = () => {
   const { pathname } = useLocation();
-  const { popupAds } = useAds();
+  const { popupAds, openContact } = useAds();
   const { settings } = useSite();
   const { language, t } = useLanguage();
   const [ad, setAd] = useState(null);
@@ -66,20 +67,32 @@ const AdInterstitial = () => {
             <i className="bi bi-x-lg"></i>
           </button>
         </div>
-        <a href={adHref(ad)} target="_blank" rel="noopener noreferrer sponsored" className="ad-pop-media" data-testid="ad-popup-link">
+        <button type="button" className="ad-pop-media" data-testid="ad-popup-link" onClick={() => { close(); openContact(ad); }} aria-label={`${title || t('adLabel')} – ${t('adContact')}`}>
           <img src={ad.image_url} alt={title || t('adLabel')} />
-        </a>
-        {(title || ad.area || ad.advertiser) && (
-          <div className="ad-pop-foot">
-            <div className="min-w-0">
-              {title && <div className="ad-pop-title" data-testid="ad-popup-title">{title}</div>}
-              <div className="ad-pop-meta">{[ad.advertiser, ad.area].filter(Boolean).join(' · ')}</div>
-            </div>
-            <a href={adHref(ad)} target="_blank" rel="noopener noreferrer sponsored" className="btn btn-danger btn-sm flex-shrink-0">
-              {ad.link_url ? t('adVisit') : t('adCallNow')} <i className="bi bi-arrow-right"></i>
-            </a>
+        </button>
+        <div className="ad-pop-foot">
+          <div className="min-w-0">
+            {title && <div className="ad-pop-title" data-testid="ad-popup-title">{title}</div>}
+            <div className="ad-pop-meta">{[ad.advertiser, ad.area].filter(Boolean).join(' · ')}</div>
           </div>
-        )}
+          <div className="ad-pop-actions">
+            {telHref(ad.phone) && (
+              <a href={telHref(ad.phone)} className="btn btn-danger btn-sm" onClick={() => trackAdTap(ad)} data-testid="ad-popup-call">
+                <i className="bi bi-telephone-fill me-1"></i>{t('adCall')}
+              </a>
+            )}
+            {waHref(ad.whatsapp || ad.phone) && (
+              <a href={waHref(ad.whatsapp || ad.phone, t('adWaAdvertiser'))} target="_blank" rel="noopener noreferrer" className="btn btn-success btn-sm" onClick={() => trackAdTap(ad)} data-testid="ad-popup-whatsapp">
+                <i className="bi bi-whatsapp me-1"></i>{t('adWhatsapp')}
+              </a>
+            )}
+            {ad.link_url && !/^tel:/i.test(ad.link_url) && (
+              <a href={adHref(ad)} target="_blank" rel="noopener noreferrer sponsored" className="btn btn-outline-secondary btn-sm">
+                {t('adVisit')} <i className="bi bi-box-arrow-up-right"></i>
+              </a>
+            )}
+          </div>
+        </div>
         <div className="ad-pop-progress" style={{ animationDuration: `${seconds}s` }} aria-hidden="true"></div>
       </div>
     </div>

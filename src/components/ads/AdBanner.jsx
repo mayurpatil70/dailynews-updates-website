@@ -1,14 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSite } from '../../context/SiteContext';
-import { adHref, useAds } from '../../context/AdsContext';
+import { useAds } from '../../context/AdsContext';
 import { pick } from '../../utils/format';
 
 const hash = (s) => [...String(s)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
 
-/** In-page advertisement slot. Rotates banner ads every 6s; shows an "advertise here" card when empty. */
+/**
+ * In-page advertisement slot. Rotates banner ads every 6s; shows an "advertise here" card when empty.
+ * Tapping opens the Call / WhatsApp popup (the advertiser's number, or ours for an empty slot).
+ */
 const AdBanner = ({ slot = 'default', variant = 'wide' }) => {
-  const { bannerAds } = useAds();
+  const { bannerAds, openContact } = useAds();
   const { settings } = useSite();
   const { language, t } = useLanguage();
   const n = bannerAds.length;
@@ -25,7 +28,7 @@ const AdBanner = ({ slot = 'default', variant = 'wide' }) => {
 
   if (!n) {
     return (
-      <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} className={`ad-banner ad-empty ${variant}`} data-testid={`ad-slot-${slot}`}>
+      <button type="button" onClick={() => openContact(null)} className={`ad-banner ad-empty ${variant}`} data-testid={`ad-slot-${slot}`} aria-haspopup="dialog">
         <span className="ad-tag">{t('adLabel')}</span>
         <span className="ad-empty-icon"><i className="bi bi-megaphone-fill"></i></span>
         <span className="ad-empty-text">
@@ -33,14 +36,14 @@ const AdBanner = ({ slot = 'default', variant = 'wide' }) => {
           <small>{t('adYourAdHereSub')}</small>
         </span>
         <span className="ad-empty-phone"><i className="bi bi-telephone-fill me-1"></i>{phone}</span>
-      </a>
+      </button>
     );
   }
 
   const ad = bannerAds[i % n];
   const title = pick(ad, 'title', language);
   return (
-    <a key={ad.id} href={adHref(ad)} target="_blank" rel="noopener noreferrer sponsored" className={`ad-banner ${variant}`} data-testid={`ad-slot-${slot}`} title={title}>
+    <button key={ad.id} type="button" onClick={() => openContact(ad)} className={`ad-banner ${variant}`} data-testid={`ad-slot-${slot}`} data-ad-id={ad.id} title={title} aria-haspopup="dialog">
       <span className="ad-tag">{t('adLabel')}</span>
       <img src={ad.image_url} alt={title || t('adLabel')} loading="lazy" />
       {title && <span className="ad-banner-caption">{title}</span>}
@@ -49,7 +52,7 @@ const AdBanner = ({ slot = 'default', variant = 'wide' }) => {
           {bannerAds.map((x, j) => <span key={x.id} className={j === i % n ? 'on' : ''}></span>)}
         </span>
       )}
-    </a>
+    </button>
   );
 };
 

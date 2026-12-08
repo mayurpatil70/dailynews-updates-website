@@ -28,6 +28,7 @@ const CrudPage = ({
   onChanged,
   derive,
   validate,
+  loadRow = false, // fetch the full row before editing (when the list endpoint returns a summary)
   itemName = (row) => row.title_en || row.title_hi || row.name_en || row.text_en || row.text_hi || row.full_name || `#${row.id}`,
 }) => {
   const { notify } = useAdmin();
@@ -65,9 +66,21 @@ const CrudPage = ({
     setErrors({});
     setEditing({ id: null, form: typeof defaults === 'function' ? defaults() : { ...defaults } });
   };
-  const openEdit = (row) => {
+  const openEdit = async (row) => {
     setErrors({});
-    setEditing({ id: row.id ?? row.slug, form: toForm(row) });
+    const id = row.id ?? row.slug;
+    if (!loadRow) {
+      setEditing({ id, form: toForm(row) });
+      return;
+    }
+    setBusyRow(id);
+    try {
+      setEditing({ id, form: toForm(await adminApi.get(resource, id)) });
+    } catch (err) {
+      notify(err.message, 'danger');
+    } finally {
+      setBusyRow(null);
+    }
   };
 
   const setField = (key, value) => {

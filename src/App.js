@@ -6,6 +6,7 @@ import { SiteProvider } from './context/SiteContext';
 import { AdsProvider } from './context/AdsContext';
 import AdInterstitial from './components/ads/AdInterstitial';
 import AdContactStrip from './components/ads/AdContactStrip';
+import AdContactSheet from './components/ads/AdContactSheet';
 import QuotesPage from './pages/QuotesPage';
 import { useCardMotion } from './utils/motion';
 import { usePageTracking } from './utils/analytics';
@@ -42,6 +43,7 @@ const PublicLayout = ({ children }) => (
     <div className="container-xl"><AdContactStrip /></div>
     <Footer />
     <AdInterstitial />
+    <AdContactSheet />
   </>
 );
 
@@ -68,6 +70,7 @@ export const AppRoutes = () => {
         <Route path="/uttarakhand/:district" element={<ListingPage mode="district" />} />
         <Route path="/pithoragarh" element={<ListingPage mode="pithoragarh" />} />
         <Route path="/search" element={<ListingPage mode="search" />} />
+        <Route path="/paryatan" element={<ListingPage mode="paryatan" />} />
         <Route path="/soar-special" element={<SoarSpecialPage />} />
         <Route path="/soar-special/:show" element={<ShowPage />} />
         <Route path="/soar-special/:show/:slug" element={<EpisodePage />} />

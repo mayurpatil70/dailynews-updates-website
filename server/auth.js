@@ -19,8 +19,20 @@ function sign(payload) {
   return `${body}.${mac}`;
 }
 
-function issueToken(username) {
-  return sign({ u: username, role: 'superadmin', exp: Date.now() + TOKEN_TTL_MS });
+/** Short fingerprint of the stored credentials: changing the password (or resetting it) invalidates older tokens. */
+function credentialVersion(stored) {
+  const src = stored && stored.hash ? `${stored.username}:${stored.salt}:${stored.hash}` : `default:${DEFAULT_USERNAME}:${DEFAULT_PASSWORD}`;
+  return crypto.createHash('sha256').update(src).digest('base64url').slice(0, 16);
+}
+
+function issueToken(username, stored) {
+  return sign({ u: username, role: 'superadmin', cv: credentialVersion(stored), exp: Date.now() + TOKEN_TTL_MS });
+}
+
+/** True when the panel still uses the published default password (no env override, never changed). */
+function usingDefaultPassword(stored) {
+  if (process.env.ADMIN_RESET_CREDENTIALS === '1') stored = null;
+  return !(stored && stored.username) && !process.env.ADMIN_PASSWORD;
 }
 
 function verifyToken(token) {
@@ -66,5 +78,5 @@ function checkCredentials(username, password, stored) {
   return safeEqual(username, DEFAULT_USERNAME) && safeEqual(password, DEFAULT_PASSWORD);
 }
 
-module.exports = { issueToken, verifyToken, hashPassword, checkCredentials, DEFAULT_USERNAME };
+module.exports = { issueToken, verifyToken, hashPassword, checkCredentials, credentialVersion, usingDefaultPassword, DEFAULT_USERNAME };
 

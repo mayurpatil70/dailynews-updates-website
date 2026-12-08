@@ -146,7 +146,17 @@ test('breaking news, episodes, videos, quotes, shows CRUD', async () => {
 
   const s = await request('PUT', '/api/admin/shows/dewal', { tagline_en: 'Folk tales!' });
   assert.strictEqual(s.body.tagline_en, 'Folk tales!');
-  assert.strictEqual((await request('DELETE', '/api/admin/shows/dewal')).status, 405, 'shows cannot be deleted');
+  const created = await request('POST', '/api/admin/shows', { name_hi: 'पहाड़ की बात', name_en: 'Pahad Ki Baat' });
+  assert.strictEqual(created.status, 201);
+  assert.strictEqual(created.body.slug, 'pahad-ki-baat');
+  assert.strictEqual((await request('POST', '/api/admin/shows', { name_en: 'Only English' })).status, 400, 'Hindi name required');
+  assert.strictEqual((await request('PUT', '/api/admin/shows/pahad-ki-baat', { youtube_playlist_url: 'javascript:alert(1)' })).status, 400);
+  const epNew = await request('POST', '/api/admin/episodes', { show_slug: 'pahad-ki-baat', title_en: 'Ep 1', youtube_url: 'https://youtu.be/dQw4w9WgXcQ' });
+  assert.strictEqual(epNew.status, 201, 'episodes can use a show created in admin');
+  assert.strictEqual((await request('DELETE', '/api/admin/shows/pahad-ki-baat')).status, 409, 'a show with episodes cannot be deleted');
+  await request('DELETE', `/api/admin/episodes/${epNew.body.id}`);
+  assert.strictEqual((await request('DELETE', '/api/admin/shows/pahad-ki-baat')).status, 200);
+  assert.strictEqual((await request('POST', '/api/admin/episodes', { show_slug: 'pahad-ki-baat', title_en: 'x', youtube_url: 'https://youtu.be/dQw4w9WgXcQ' })).status, 400, 'deleted show is gone');
 });
 
 test('settings save + sanitize (unknown keys ignored, private keys hidden)', async () => {
@@ -310,8 +320,14 @@ test('update password, then reset back to default', async () => {
   assert.strictEqual((await request('PUT', '/api/admin/password', { currentPassword: 'nope', newPassword: 'abcdefgh1' })).status, 400);
   assert.strictEqual((await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newPassword: 'short' })).status, 400, 'min 8 chars');
   assert.strictEqual((await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newPassword: 'NewPass#2026', confirmPassword: 'Different#1' })).status, 400, 'confirm must match');
+  const oldToken = token;
   const ok = await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newUsername: USERNAME, newPassword: 'NewPass#2026', confirmPassword: 'NewPass#2026' });
   assert.strictEqual(ok.status, 200);
+  assert.ok(ok.body.token, 'this device gets a fresh token');
+  assert.strictEqual((await request('GET', '/api/admin/me')).status, 401, 'sessions from before the password change are logged out');
+  token = ok.body.token;
+  assert.strictEqual((await request('GET', '/api/admin/me')).status, 200);
+  assert.notStrictEqual(oldToken, token);
   assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).status, 401, 'old password rejected');
   assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: 'NewPass#2026' })).status, 200);
   const acct = (await request('GET', '/api/admin/account')).body;
@@ -321,20 +337,27 @@ test('update password, then reset back to default', async () => {
   assert.strictEqual((await request('POST', '/api/admin/password/reset', { currentPassword: 'wrong' })).status, 400, 'reset needs current password');
   const reset = await request('POST', '/api/admin/password/reset', { currentPassword: 'NewPass#2026' });
   assert.strictEqual(reset.body.username, USERNAME);
+  token = reset.body.token;
   assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: 'NewPass#2026' })).status, 401);
   assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).status, 200, 'default login restored');
   assert.strictEqual((await request('POST', '/api/admin/password/reset', { currentPassword: PASSWORD }, false)).status, 401, 'reset requires login');
 });
 
 test('ADMIN_RESET_CREDENTIALS=1 restores the default login (forgot password)', async () => {
-  await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newUsername: USERNAME, newPassword: 'Forgotten#99', confirmPassword: 'Forgotten#99' });
+  const changed = await request('PUT', '/api/admin/password', { currentPassword: PASSWORD, newUsername: USERNAME, newPassword: 'Forgotten#99', confirmPassword: 'Forgotten#99' });
+  token = changed.body.token;
   assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).status, 401);
   process.env.ADMIN_RESET_CREDENTIALS = '1';
   try {
-    assert.strictEqual((await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).status, 200);
+    const r = await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD });
+    assert.strictEqual(r.status, 200);
+    token = r.body.token;
+    // put the default login back for the tests that follow
+    await request('POST', '/api/admin/password/reset', { currentPassword: PASSWORD });
   } finally {
     delete process.env.ADMIN_RESET_CREDENTIALS;
   }
+  token = (await request('POST', '/api/admin/login', { username: USERNAME, password: PASSWORD })).body.token;
 });
 
 test('advertisements: CRUD, validation, schedule, placement, click tracking', async () => {
@@ -371,6 +394,61 @@ test('advertisements: CRUD, validation, schedule, placement, click tracking', as
   const s = (await request('PUT', '/api/admin/settings', { adsEnabled: true, adPopupSeconds: '99', adPhone: '+91 93899 25581' })).body;
   assert.strictEqual(s.adPopupSeconds, '30', 'popup seconds clamped');
   assert.ok((await request('GET', '/api/admin/stats')).body.ads.total >= 4);
+});
+
+test('top slider ads, call/WhatsApp click counting, safe links (no open redirect)', async () => {
+  const img = (await request('POST', '/api/admin/upload', { data: PNG })).body.url;
+  for (const link of ['//evil.example', '/\\evil.example', 'javascript:alert(1)', 'data:text/html,x']) {
+    assert.strictEqual((await request('POST', '/api/admin/ads', { image_url: img, link_url: link })).status, 400, `rejects ${link}`);
+    assert.strictEqual((await request('POST', '/api/admin/breaking', { text_en: 'x', link_url: link })).status, 400, `breaking rejects ${link}`);
+  }
+  assert.strictEqual((await request('POST', '/api/admin/ads', { image_url: img, placement: 'none' })).status, 400, 'an ad must be shown somewhere');
+  assert.strictEqual((await request('POST', '/api/admin/ads', { image_url: img, phone: 'call me' })).status, 400, 'phone validated');
+  const slide = await request('POST', '/api/admin/ads', { image_url: img, title_en: 'Slider ad', placement: 'none', top_slider: true, phone: '+91 98765 43210', whatsapp: '+91 91234 56789' });
+  assert.strictEqual(slide.status, 201);
+  const pub = (await request('GET', '/api/ads', null, false)).body.find((a) => a.id === slide.body.id);
+  assert.strictEqual(pub.top_slider, true);
+  assert.strictEqual(pub.whatsapp, '+91 91234 56789');
+  assert.strictEqual((await request('POST', `/api/ads/${slide.body.id}/click`, {}, false)).status, 200);
+  assert.strictEqual((await request('GET', `/api/admin/ads/${slide.body.id}`)).body.clicks, 1, 'call / WhatsApp taps are counted');
+  const s = (await request('PUT', '/api/admin/settings', { topSliderSeconds: '1', topSliderMax: '3' })).body;
+  assert.strictEqual(s.topSliderSeconds, '2', 'slider speed clamped');
+  await request('DELETE', `/api/admin/ads/${slide.body.id}`);
+});
+
+test('settings refuse unsafe links; X-Forwarded-For cannot dodge rate limits', async () => {
+  const r = await request('PUT', '/api/admin/settings', { facebookUrl: 'javascript:alert(1)' });
+  assert.strictEqual(r.status, 400);
+  assert.ok(r.body.details.facebookUrl);
+  assert.strictEqual((await request('PUT', '/api/admin/settings', { logoUrl: '//evil.example/x.png' })).status, 400);
+  assert.strictEqual((await request('PUT', '/api/admin/settings', { siteUrl: '/relative' })).status, 400, 'site URL must be absolute');
+  const ok = (await request('PUT', '/api/admin/settings', { instagramUrl: 'https://instagram.com/soar', siteUrl: 'https://soarsamachar.vercel.app/' })).body;
+  assert.strictEqual(ok.instagramUrl, 'https://instagram.com/soar');
+  assert.strictEqual(ok.siteUrl, 'https://soarsamachar.vercel.app');
+
+  const base = `http://127.0.0.1:${server.address().port}`;
+  let limited = false;
+  for (let i = 0; i < 25 && !limited; i++) {
+    const res = await fetch(`${base}/api/admin/login`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.0.${i}` }, body: JSON.stringify({ username: 'x', password: 'y' }),
+    });
+    limited = res.status === 429;
+  }
+  assert.ok(limited, 'a fake X-Forwarded-For per request does not reset the login limit');
+});
+
+test('पर्यटन: temples and other tourist places', async () => {
+  const t1 = await story({ category: 'mandir', title_en: 'Patal Bhuvaneshwar temple' });
+  const t2 = await story({ category: 'paryatan-sthal', title_en: 'Munsiyari meadows' });
+  const home = (await request('GET', '/api/home', null, false)).body;
+  assert.ok(home.mandir.some((a) => a.id === t1.id));
+  assert.ok(home.paryatanSthal.some((a) => a.id === t2.id));
+  const group = (await request('GET', '/api/articles?category=paryatan', null, false)).body;
+  assert.deepStrictEqual(group.items.map((a) => a.id).sort(), [t1.id, t2.id].sort(), 'the पर्यटन page lists both');
+  const sm = (await request('GET', '/api/sitemap', null, false)).body;
+  assert.ok(sm.includes('/paryatan</loc>') && sm.includes('/category/mandir</loc>'));
+  const bot = await fetch(`http://127.0.0.1:${server.address().port}/api/og?path=/paryatan`);
+  assert.ok((await bot.text()).includes(`/news/${t2.slug}`), 'bot page lists the tourist-place story');
 });
 
 test('share page returns Open Graph tags and forwards to the article', async () => {

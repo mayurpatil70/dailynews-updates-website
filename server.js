@@ -21,6 +21,15 @@ const { isBot } = require('./server/seo');
 function createApp() {
   const app = express();
   app.disable('x-powered-by');
+  if (process.env.TRUST_PROXY === '1') app.set('trust proxy', true);
+  app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");
+    next();
+  });
   app.use(express.json({ limit: '8mb' }));
   app.use('/api', (req, res) => handler(req, res));
   for (const file of ['/sitemap.xml', '/news-sitemap.xml', '/robots.txt', '/llms.txt']) app.get(file, (req, res) => handler(req, res));

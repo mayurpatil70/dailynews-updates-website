@@ -63,7 +63,7 @@ const Footer = () => {
           </div>
           <div className="d-flex flex-column align-items-sm-end gap-1">
             <span className="footer-credit">
-              {t('madeWithLove')} <span className="footer-heart" role="img" aria-label="love">❤️</span> {t('byTeam')}{' '}
+              {t('craftedBy')}{' '}
               <a href={CREDIT_URL} target="_blank" rel="noopener noreferrer" data-testid="footer-credit">Team HackerFromHills</a>
             </span>
             <Link to="/terms-conditions" className="footer-mini-link">{t('terms')}</Link>

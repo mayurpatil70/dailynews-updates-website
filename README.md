@@ -16,6 +16,19 @@ The whole site is bilingual (**Hindi default**, switch to English with the EN / 
 - **Share links:** `/api/share/<slug>` shows a title, image and summary preview on WhatsApp and Facebook.
 - **SEO:** clean slugs (`/news/<slug>`), per-page title/description/Open Graph, NewsArticle JSON-LD, `/sitemap.xml` (auto), `robots.txt`.
 
+## Homepage, SEO & site tools
+
+- **Homepage order:** navbar → Breaking News → header ad → ताज़ा प्रकाशित → आज का विचार → ad → पिथौरागढ़ → रक्तदाता अभियान → ad → उत्तराखंड → सोर स्पेशल → हेल्थ → आपकी कलम → संस्कृति → मौसम → ad → हमसे जुड़ें → YouTube videos → ad. Each section can be hidden in *Site Settings → Homepage sections*.
+- **New categories:** Health (`/category/health`) and Culture (`/category/sanskriti`).
+- **Clean start:** no demo stories or stock images. Every photo and story comes from the admin. The v4 migration removes the old demo stories from existing databases.
+- **Photos & YouTube inside stories:** use the *Insert photo* and *Insert YouTube video* buttons in the article editor. They add `[photo: …]` and `[youtube: …]` lines between paragraphs.
+- **SEO / GEO / AEO:** per-page titles and descriptions, canonical URL, Open Graph and Twitter cover image, JSON-LD (NewsMediaOrganization, WebSite, NewsArticle, BreadcrumbList, FAQPage, VideoObject). The site also serves `/sitemap.xml`, `/news-sitemap.xml`, `/robots.txt` and `/llms.txt`.
+- **Link previews:** WhatsApp, Facebook, X and AI crawlers get server-rendered pages (`/api/og`) with the story's cover photo, or else `public/og-cover.jpg`. The homepage preview uses the static tags in `public/index.html`; update the domain there if the site moves off `soarsamachar.vercel.app`.
+- **Pages:** About (with FAQ), Contact, Advertise with us, Privacy policy, Terms & conditions and Disclaimer. Page texts can be edited in *Site Settings → Pages*.
+- **Forms:** browser and server validation, a hidden honeypot field, a minimum fill time and per-IP rate limits. Contact and advertise messages arrive in *Admin → Messages*.
+- **Analytics:** anonymous, cookie-free page-view counts, shown in *Admin → Analytics* (views, visitors, top pages, sources, devices). You can also add a Google Analytics 4 ID in Site Settings.
+- **Low-FPS devices:** slow phones (or below 40 fps while scrolling) switch to `html.low-perf`, which turns off card animations and hover effects.
+
 ## Admin CMS — `/admin`
 Default login: **username** `soarsamachar` · **password** `Soarsamacharbypiyush2003`
 

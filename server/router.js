@@ -6,6 +6,8 @@ const { DEFAULT_SETTINGS, PRIVATE_KEYS, sanitizeSettings } = require('./settings
 const C = require('./constants');
 const U = require('./util');
 const { validateSubmission } = require('./donorForm');
+const { mediaError } = require('./content');
+const seo = require('./seo');
 
 class HttpError extends Error {
   constructor(status, message, details) {
@@ -162,6 +164,12 @@ const RESOURCES = {
       const merged = { ...(existing || {}), ...data };
       if (!merged.title_hi && !merged.title_en) throw bad('Headline is required (Hindi or English)');
       if (!C.CATEGORIES.includes(merged.category)) throw bad('Please choose a valid category');
+      for (const k of ['content_hi', 'content_en']) {
+        const err = k in data ? mediaError(data[k]) : null;
+        if (err) throw bad(err, { [k]: err });
+      }
+      if (data.seo_title && data.seo_title.length > 120) throw bad('SEO title must be 120 characters or fewer', { seo_title: 'Max 120 characters' });
+      if (data.seo_description && data.seo_description.length > 320) throw bad('Meta description must be 320 characters or fewer', { seo_description: 'Max 320 characters' });
       if (merged.category === 'uttarakhand') {
         if (!C.UTTARAKHAND_DISTRICTS.includes(merged.district)) throw bad('Please choose one of the 12 Uttarakhand districts');
       } else if (merged.category === 'pithoragarh') {
@@ -275,6 +283,16 @@ const RESOURCES = {
     async prepare(db, data, existing) {
       const merged = { ...(existing || {}), ...data };
       if (!String(merged.text_hi || '').trim() && !String(merged.text_en || '').trim()) throw bad('Quote text is required');
+      return data;
+    },
+  },
+  messages: {
+    table: 'messages',
+    noCreate: true,
+    order: 'created_at DESC',
+    fields: { status: 'text' },
+    async prepare(db, data) {
+      if (data.status && !['new', 'read', 'replied', 'spam'].includes(data.status)) throw bad('Invalid status');
       return data;
     },
   },
@@ -485,18 +503,77 @@ async function saveUpload(db, body) {
   return { ...rows[0], url: `/api/media/${rows[0].id}` };
 }
 
-// ---------------------------------------------------------------- login throttle
-const attempts = new Map();
-function throttle(ip) {
+// ---------------------------------------------------------------- rate limits (per instance, in memory)
+const buckets = new Map();
+function limit(bucket, key, max, windowMs, message) {
   const now = Date.now();
-  const rec = attempts.get(ip) || { n: 0, at: now };
-  if (now - rec.at > 10 * 60 * 1000) {
+  const id = `${bucket}:${key}`;
+  const rec = buckets.get(id) || { n: 0, at: now };
+  if (now - rec.at > windowMs) {
     rec.n = 0;
     rec.at = now;
   }
   rec.n += 1;
-  attempts.set(ip, rec);
-  if (rec.n > 20) throw new HttpError(429, 'Too many login attempts. Try again in a few minutes.');
+  buckets.set(id, rec);
+  if (buckets.size > 20000) buckets.clear();
+  if (rec.n > max) throw new HttpError(429, message);
+}
+const clientIp = (req) => String(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'local').split(',')[0].trim();
+function throttle(ip) {
+  limit('login', ip, 20, 10 * 60 * 1000, 'Too many login attempts. Try again in a few minutes.');
+}
+
+// ---------------------------------------------------------------- public form spam protection
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[a-z]{2,}$/i;
+/** Honeypot field + minimum fill time + per-IP limit. Returns true when the submission should be silently dropped. */
+function looksLikeSpam(req, body, bucket) {
+  limit(bucket, clientIp(req), 5, 10 * 60 * 1000, 'Too many submissions. Please try again after some time. / कृपया कुछ समय बाद पुनः प्रयास करें।');
+  if (body.website) return true; // honeypot: humans never see this field
+  const elapsed = Number(body.elapsed);
+  if (Number.isFinite(elapsed) && elapsed >= 0 && elapsed < 2500) return true; // filled faster than a human can type
+  return false;
+}
+
+function validateMessage(body) {
+  const errors = {};
+  const name = String(body.name || '').trim();
+  const email = String(body.email || '').trim();
+  const phone = U.normalizeMobile(body.phone || '');
+  const message = String(body.message || '').trim();
+  if (name.length < 2 || name.length > 80) errors.name = 'Name must be 2–80 characters';
+  if (email && !EMAIL_RE.test(email)) errors.email = 'Enter a valid email address';
+  if (phone && !/^[6-9]\d{9}$/.test(phone)) errors.phone = 'Enter a valid 10-digit Indian mobile number';
+  if (!email && !phone) errors.email = 'Give an email address or a mobile number';
+  if (message.length < 10) errors.message = 'Message must be at least 10 characters';
+  if (message.length > 3000) errors.message = 'Message is too long (max 3000 characters)';
+  if ((message.match(/https?:\/\//g) || []).length > 3) errors.message = 'Too many links in the message';
+  if (Object.keys(errors).length) throw bad('Please fix the highlighted fields', errors);
+  return { name, email, phone, message, subject: String(body.subject || '').trim().slice(0, 150) };
+}
+
+// ---------------------------------------------------------------- analytics (aggregated, anonymous)
+function deviceOf(ua) {
+  if (/iPad|Tablet|PlayBook|Silk|(Android(?!.*Mobile))/i.test(ua)) return 'tablet';
+  if (/Mobi|Android|iPhone|iPod|Opera Mini|IEMobile/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
+function referrerOf(ref, host) {
+  if (!ref) return 'direct';
+  try {
+    const h = new URL(ref).hostname.replace(/^www\.|^m\.|^l\.|^lm\./, '');
+    if (!h || h === String(host || '').replace(/^www\./, '').split(':')[0]) return null; // internal navigation
+    if (/facebook|fb\.com/.test(h)) return 'facebook';
+    if (/whatsapp/.test(h)) return 'whatsapp';
+    if (/youtube|youtu\.be/.test(h)) return 'youtube';
+    if (/google\./.test(h)) return 'google';
+    if (/bing\.com/.test(h)) return 'bing';
+    if (/instagram/.test(h)) return 'instagram';
+    if (/t\.co$|twitter|x\.com/.test(h)) return 'x / twitter';
+    if (/chatgpt|openai|perplexity|claude|gemini|copilot/.test(h)) return 'ai assistant';
+    return h.slice(0, 80);
+  } catch (e) {
+    return 'direct';
+  }
 }
 
 // ---------------------------------------------------------------- routes
@@ -525,30 +602,24 @@ route('GET', '/api/bootstrap', async ({ db }) => {
 });
 
 route('GET', '/api/home', async ({ db }) => {
-  const [featured, uttarakhand, pithoragarh, national, explainer, aapkiKalam, trending, latest, episodes] = await Promise.all([
-    db.query(`SELECT ${LIST_COLS} FROM articles WHERE is_published AND is_featured ORDER BY published_at DESC LIMIT 5`),
-    listArticles(db, { category: 'uttarakhand', limit: 7 }),
+  const [pithoragarh, uttarakhand, health, aapkiKalam, sanskriti, latest, episodes] = await Promise.all([
     listArticles(db, { category: 'pithoragarh', limit: 7 }),
-    listArticles(db, { category: 'national', limit: 4 }),
-    listArticles(db, { category: 'explainer', limit: 3 }),
-    listArticles(db, { category: 'aapki-kalam', limit: 3 }),
-    listArticles(db, { sort: 'views', limit: 5 }),
+    listArticles(db, { category: 'uttarakhand', limit: 7 }),
+    listArticles(db, { category: 'health', limit: 4 }),
+    listArticles(db, { category: 'aapki-kalam', limit: 4 }),
+    listArticles(db, { category: 'sanskriti', limit: 4 }),
     listArticles(db, { limit: 6 }),
     db.query(`SELECT e.id, e.show_slug, e.slug, e.title_hi, e.title_en, e.description_hi, e.description_en, e.youtube_url,
                 e.youtube_id, e.thumbnail_url, e.episode_date, e.episode_number
               FROM episodes e WHERE e.is_published ORDER BY e.episode_date DESC, e.id DESC LIMIT 8`),
   ]);
-  let feat = featured;
-  if (!feat.length) feat = latest.items.slice(0, 5);
   return {
-    featured: feat,
-    uttarakhand: uttarakhand.items,
-    pithoragarh: pithoragarh.items,
-    national: national.items,
-    explainer: explainer.items,
-    aapkiKalam: aapkiKalam.items,
-    trending: trending.items,
     latest: latest.items,
+    pithoragarh: pithoragarh.items,
+    uttarakhand: uttarakhand.items,
+    health: health.items,
+    aapkiKalam: aapkiKalam.items,
+    sanskriti: sanskriti.items,
     episodes,
   };
 });
@@ -633,35 +704,60 @@ route('GET', '/api/ads/:id/go', async ({ db, params }) => {
 
 // Share page: Open Graph preview for WhatsApp/Facebook/X, then forwards readers to the article.
 route('GET', '/api/share/:slug', async ({ db, params, req }) => {
-  const key = decodeURIComponent(params.slug);
-  const rows = await db.query(
-    `SELECT slug, title_hi, title_en, summary_hi, summary_en, seo_title, seo_description, image_url, published_at
-     FROM articles WHERE (slug = $1 OR id::text = $1) AND is_published = true`,
-    [key]
-  );
   const settings = await loadSettings(db);
-  const host = req.headers['x-forwarded-host'] || req.headers.host || '';
-  const base = (host ? `https://${host}` : settings.siteUrl || '').replace(/\/$/, '');
-  if (!rows.length) return { __raw: '', status: 302, headers: { Location: '/' } };
-  const a = rows[0];
-  const title = a.seo_title || a.title_hi || a.title_en;
-  const desc = a.seo_description || a.summary_hi || a.summary_en || settings.seoDescription;
-  const img = a.image_url ? (a.image_url.startsWith('http') ? a.image_url : base + a.image_url) : `${base}/logo.png`;
-  const url = `${base}/news/${encodeURIComponent(a.slug)}`;
-  const e = U.escapeXml;
-  const html = `<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>${e(title)} | Soar Samachar</title>
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="${e(desc)}">
-<link rel="canonical" href="${e(url)}">
-<meta property="og:type" content="article"><meta property="og:site_name" content="Soar Samachar">
-<meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(desc)}">
-<meta property="og:image" content="${e(img)}"><meta property="og:url" content="${e(url)}">
-<meta property="article:published_time" content="${e(new Date(a.published_at).toISOString())}">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${e(title)}">
-<meta name="twitter:description" content="${e(desc)}"><meta name="twitter:image" content="${e(img)}">
-<meta http-equiv="refresh" content="0;url=${e(url)}"></head>
-<body><p><a href="${e(url)}">${e(title)}</a></p><script>location.replace(${JSON.stringify(url).replace(/</g, '\\u003c')})</script></body></html>`;
-  return { __raw: html, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300' } };
+  const out = await seo.prerender(db, settings, req, `/news/${params.slug}`, { redirect: true });
+  if (out.status === 404) return { __raw: '', status: 302, headers: { Location: '/' } };
+  return out;
+});
+
+// Server-rendered page for link-preview bots and AI crawlers (vercel.json / server.js route them here).
+route('GET', '/api/og', async ({ db, query, req }) => {
+  const settings = await loadSettings(db);
+  return seo.prerender(db, settings, req, query.path || '/');
+});
+
+route('GET', '/api/robots', async ({ db, req }) => seo.robots(await loadSettings(db), req));
+route('GET', '/api/news-sitemap', async ({ db, req }) => seo.newsSitemap(db, await loadSettings(db), req));
+route('GET', '/api/llms', async ({ db, req }) => seo.llmsTxt(db, await loadSettings(db), req));
+
+// Contact / advertise-with-us form → admin "Messages" (validated + spam protected)
+route('POST', '/api/contact', async ({ db, body, req }) => {
+  if (looksLikeSpam(req, body || {}, 'contact')) return { ok: true };
+  const m = validateMessage(body || {});
+  const kind = body.kind === 'advertise' ? 'advertise' : 'contact';
+  const rows = await db.query(
+    'INSERT INTO messages (kind, name, email, phone, subject, message) VALUES ($1,$2,$3,$4,$5,$6) RETURNING id',
+    [kind, m.name, m.email, m.phone, m.subject, m.message]
+  );
+  return { ok: true, id: rows[0].id };
+}, 201);
+
+// Anonymous page-view beacon (no cookies, no IP stored): aggregated per day + path, device and source.
+route('POST', '/api/track', async ({ db, body, req }) => {
+  const ua = String(req.headers['user-agent'] || '');
+  if (!ua || seo.isBot(ua) || /bot|crawl|spider|slurp|headless|lighthouse/i.test(ua)) return { ok: true, skipped: true };
+  limit('track', clientIp(req), 120, 60 * 1000, 'Too many requests');
+  const path = String(body.p || '').split(/[?#]/)[0].slice(0, 200);
+  if (!/^\/[\w\-./%\u0900-\u097F]*$/.test(path) || path.startsWith('/admin') || path.startsWith('/api')) return { ok: true, skipped: true };
+  const day = U.istToday();
+  const isNew = body.v === 1 || body.v === true ? 1 : 0;
+  await db.query(
+    `INSERT INTO analytics_daily (day, path, views, visitors) VALUES ($1, $2, 1, $3)
+     ON CONFLICT (day, path) DO UPDATE SET views = analytics_daily.views + 1, visitors = analytics_daily.visitors + EXCLUDED.visitors`,
+    [day, path, isNew]
+  );
+  const dims = [['device', deviceOf(ua)]];
+  const ref = referrerOf(String(body.r || ''), req.headers['x-forwarded-host'] || req.headers.host);
+  if (ref) dims.push(['source', ref]);
+  if (isNew) dims.push(['visitors', 'unique']);
+  for (const [dim, value] of dims) {
+    await db.query(
+      `INSERT INTO analytics_dims (day, dim, value, n) VALUES ($1, $2, $3, 1)
+       ON CONFLICT (day, dim, value) DO UPDATE SET n = analytics_dims.n + 1`,
+      [day, dim, value]
+    );
+  }
+  return { ok: true };
 });
 
 // Recent quotes for the "Thought of the Day" page
@@ -712,8 +808,10 @@ route('GET', '/api/donors/stats', async ({ db }) => {
   return out;
 });
 
-route('POST', '/api/donors', async ({ db, body }) => {
+route('POST', '/api/donors', async ({ db, body, req }) => {
+  limit('donor', clientIp(req), 10, 10 * 60 * 1000, 'Too many registrations from this device. Please try again later. / कृपया कुछ समय बाद पुनः प्रयास करें।');
   if (body.website) return { ok: true, status: 'pending' }; // honeypot: silently drop bots
+  if (Number.isFinite(Number(body.elapsed)) && Number(body.elapsed) >= 0 && Number(body.elapsed) < 2500) return { ok: true, status: 'pending' }; // too fast for a human
   const settings = await loadSettings(db);
   const { columns, extra } = validateSubmission(settings.donorForm, body || {}, (details) => bad('Please fix the highlighted fields', details));
   const dupe = await db.query('SELECT id FROM donors WHERE mobile = $1 AND blood_group = $2', [columns.mobile, columns.blood_group]);
@@ -736,31 +834,11 @@ route('GET', '/api/media/:id', async ({ db, params }) => {
   };
 });
 
-route('GET', '/api/sitemap', async ({ db, req }) => {
-  const settings = await loadSettings(db);
-  const host = req.headers['x-forwarded-host'] || req.headers.host;
-  const base = (settings.siteUrl || (host ? `https://${host}` : '')).replace(/\/$/, '');
-  const urls = [
-    ['/', 'hourly', '1.0'], ['/category/national', 'hourly', '0.9'], ['/uttarakhand', 'hourly', '0.9'],
-    ['/pithoragarh', 'hourly', '0.9'], ['/category/aapki-kalam', 'daily', '0.7'], ['/category/explainer', 'daily', '0.7'],
-    ['/soar-special', 'daily', '0.8'], ['/blood-donors', 'weekly', '0.8'], ['/about-us', 'monthly', '0.3'],
-    ['/contact-us', 'monthly', '0.3'], ['/privacy-policy', 'yearly', '0.2'], ['/terms-conditions', 'yearly', '0.2'],
-  ].map(([loc, freq, pr]) => ({ loc, freq, pr }));
-  C.UTTARAKHAND_DISTRICTS.forEach((d) => urls.push({ loc: `/uttarakhand/${d}`, freq: 'daily', pr: '0.7' }));
-  C.SHOWS.forEach((s) => urls.push({ loc: `/soar-special/${s}`, freq: 'weekly', pr: '0.7' }));
-  const arts = await db.query('SELECT slug, updated_at FROM articles WHERE is_published ORDER BY published_at DESC LIMIT 5000');
-  arts.forEach((a) => urls.push({ loc: `/news/${encodeURIComponent(a.slug)}`, lastmod: new Date(a.updated_at).toISOString(), freq: 'weekly', pr: '0.6' }));
-  const eps = await db.query('SELECT show_slug, slug, updated_at FROM episodes WHERE is_published LIMIT 5000');
-  eps.forEach((e) => urls.push({ loc: `/soar-special/${e.show_slug}/${encodeURIComponent(e.slug)}`, lastmod: new Date(e.updated_at).toISOString(), freq: 'monthly', pr: '0.6' }));
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls
-    .map((u) => `  <url><loc>${U.escapeXml(base + u.loc)}</loc>${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}<changefreq>${u.freq}</changefreq><priority>${u.pr}</priority></url>`)
-    .join('\n')}\n</urlset>\n`;
-  return { __raw: xml, headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=900' } };
-});
+route('GET', '/api/sitemap', async ({ db, req }) => seo.sitemap(db, await loadSettings(db), req));
 
 // --- admin auth
 route('POST', '/api/admin/login', async ({ db, body, req }) => {
-  throttle(req.headers['x-forwarded-for'] || (req.socket && req.socket.remoteAddress) || 'local');
+  throttle(clientIp(req));
   const username = String(body.username || '').trim();
   const password = String(body.password || '');
   const all = await loadSettings(db, { includePrivate: true });
@@ -821,9 +899,13 @@ route('GET', '/api/admin/stats', async ({ db }) => {
     q('SELECT count(*)::int AS total, coalesce(sum(size),0)::bigint AS bytes FROM media'),
   ]);
   const ads = await q('SELECT count(*)::int AS total, count(*) FILTER (WHERE is_active)::int AS active, coalesce(sum(clicks),0)::int AS clicks FROM ads');
+  const messages = await q("SELECT count(*)::int AS total, count(*) FILTER (WHERE status = 'new')::int AS unread FROM messages");
+  const traffic = await q(`SELECT coalesce(sum(views) FILTER (WHERE day = $1::date),0)::int AS today,
+      coalesce(sum(visitors) FILTER (WHERE day = $1::date),0)::int AS visitors_today,
+      coalesce(sum(views) FILTER (WHERE day > $1::date - 7),0)::int AS week FROM analytics_daily WHERE day > $1::date - 30`.replace(/\$1/g, `'${U.istToday()}'`));
   const byCategory = await db.query('SELECT category, count(*)::int AS n FROM articles GROUP BY category');
   const byDistrict = await db.query('SELECT district, count(*)::int AS n FROM articles WHERE district IS NOT NULL GROUP BY district');
-  return { articles: a, breaking: b, episodes: e, videos: v, quotes: qt, donors: d, media: { total: m.total, bytes: Number(m.bytes) }, ads, byCategory, byDistrict };
+  return { articles: a, breaking: b, episodes: e, videos: v, quotes: qt, donors: d, media: { total: m.total, bytes: Number(m.bytes) }, ads, messages, traffic, byCategory, byDistrict };
 });
 
 route('GET', '/api/admin/settings', async ({ db }) => loadSettings(db));
@@ -836,8 +918,36 @@ route('PUT', '/api/admin/settings', async ({ db, body }) => {
 
 route('POST', '/api/admin/upload', async ({ db, body }) => saveUpload(db, body), 201);
 
+route('GET', '/api/admin/analytics', async ({ db, query }) => {
+  const days = Math.min(Math.max(parseInt(query.days, 10) || 30, 1), 365);
+  const today = U.istToday();
+  const since = new Date(new Date(`${today}T00:00:00Z`).getTime() - (days - 1) * 86400000).toISOString().slice(0, 10);
+  const [daily, pages, dims, articles, ads, totals] = await Promise.all([
+    db.query(`SELECT to_char(day, 'YYYY-MM-DD') AS day, sum(views)::int AS views, sum(visitors)::int AS visitors
+              FROM analytics_daily WHERE day >= $1::date GROUP BY day ORDER BY day`, [since]),
+    db.query(`SELECT path, sum(views)::int AS views, sum(visitors)::int AS visitors FROM analytics_daily
+              WHERE day >= $1::date GROUP BY path ORDER BY views DESC LIMIT 25`, [since]),
+    db.query(`SELECT dim, value, sum(n)::int AS n FROM analytics_dims WHERE day >= $1::date AND dim IN ('device', 'source')
+              GROUP BY dim, value ORDER BY n DESC`, [since]),
+    db.query(`SELECT id, slug, title_hi, title_en, category, views, published_at FROM articles ORDER BY views DESC LIMIT 10`),
+    db.query(`SELECT id, title_hi, title_en, advertiser, clicks, is_active FROM ads ORDER BY clicks DESC LIMIT 10`),
+    db.query(`SELECT coalesce(sum(views),0)::int AS views, coalesce(sum(visitors),0)::int AS visitors FROM analytics_daily WHERE day >= $1::date`, [since]),
+  ]);
+  const byDay = new Map(daily.map((d) => [d.day, d]));
+  const series = [];
+  for (let i = 0; i < days; i++) {
+    const d = new Date(new Date(`${since}T00:00:00Z`).getTime() + i * 86400000).toISOString().slice(0, 10);
+    series.push(byDay.get(d) || { day: d, views: 0, visitors: 0 });
+  }
+  return {
+    days, since, today, totals: totals[0], series, pages,
+    devices: dims.filter((d) => d.dim === 'device'), sources: dims.filter((d) => d.dim === 'source').slice(0, 15),
+    articles, ads,
+  };
+});
+
 route('GET', '/api/admin/backup', async ({ db }) => {
-  const tables = ['settings', 'articles', 'breaking_news', 'shows', 'episodes', 'videos', 'quotes', 'donors', 'ads'];
+  const tables = ['settings', 'articles', 'breaking_news', 'shows', 'episodes', 'videos', 'quotes', 'donors', 'ads', 'messages', 'analytics_daily'];
   const out = { exported_at: new Date().toISOString(), tables: {} };
   for (const t of tables) {
     let rows = await db.query(`SELECT * FROM ${t}`);
@@ -901,7 +1011,16 @@ async function handler(req, res) {
   const rawUrl = req.originalUrl || req.url || '/';
   const url = new URL(rawUrl, 'http://localhost');
   let pathname = url.pathname.replace(/\/+$/, '') || '/';
-  if (pathname === '/sitemap.xml') pathname = '/api/sitemap';
+  const ALIASES = { '/sitemap.xml': '/api/sitemap', '/news-sitemap.xml': '/api/news-sitemap', '/robots.txt': '/api/robots', '/llms.txt': '/api/llms' };
+  if (ALIASES[pathname]) pathname = ALIASES[pathname];
+  // Bot pre-render rewrite (vercel.json): the function may see either the original page URL or /api?og=<path>.
+  if (pathname === '/api' && url.searchParams.has('og')) {
+    url.searchParams.set('path', url.searchParams.get('og'));
+    pathname = '/api/og';
+  } else if (!pathname.startsWith('/api')) {
+    url.searchParams.set('path', pathname);
+    pathname = '/api/og';
+  }
   const method = (req.method || 'GET').toUpperCase();
 
   if (method === 'OPTIONS') return send(res, 204, '');

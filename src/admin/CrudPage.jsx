@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { adminApi } from '../api/client';
 import { useAdmin } from './AdminContext';
-import { Field } from './fields';
+import { Field, validateFields } from './fields';
 
 /**
  * Generic list + editor for one admin resource.
@@ -27,6 +27,7 @@ const CrudPage = ({
   createLabel = 'Add new',
   onChanged,
   derive,
+  validate,
   itemName = (row) => row.title_en || row.title_hi || row.name_en || row.text_en || row.text_hi || row.full_name || `#${row.id}`,
 }) => {
   const { notify } = useAdmin();
@@ -37,6 +38,7 @@ const CrudPage = ({
   const [editing, setEditing] = useState(null); // { id|null, form }
   const [saving, setSaving] = useState(false);
   const [busyRow, setBusyRow] = useState(null);
+  const [errors, setErrors] = useState({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -59,18 +61,42 @@ const CrudPage = ({
     return rows.filter((r) => searchKeys.some((k) => String(r[k] || '').toLowerCase().includes(q)));
   }, [rows, search, searchKeys]);
 
-  const openNew = () => setEditing({ id: null, form: typeof defaults === 'function' ? defaults() : { ...defaults } });
-  const openEdit = (row) => setEditing({ id: row.id ?? row.slug, form: toForm(row) });
+  const openNew = () => {
+    setErrors({});
+    setEditing({ id: null, form: typeof defaults === 'function' ? defaults() : { ...defaults } });
+  };
+  const openEdit = (row) => {
+    setErrors({});
+    setEditing({ id: row.id ?? row.slug, form: toForm(row) });
+  };
 
-  const setField = (key, value) =>
+  const setField = (key, value) => {
+    setErrors((errs) => {
+      if (!errs[key] && !errs._form) return errs;
+      const next = { ...errs };
+      delete next[key];
+      delete next._form;
+      return next;
+    });
     setEditing((ed) => {
       let form = { ...ed.form, [key]: value };
       if (derive) form = derive(form, key, ctx) || form;
       return { ...ed, form };
     });
+  };
 
   const save = async (e) => {
     e.preventDefault();
+    const errs = { ...validateFields(fields, editing.form), ...(validate ? validate(editing.form) || {} : {}) };
+    setErrors(errs);
+    if (Object.keys(errs).length) {
+      notify(`Please fix ${Object.keys(errs).length} highlighted field(s) before saving.`, 'danger');
+      requestAnimationFrame(() => {
+        const el = document.querySelector('.admin-modal .is-invalid, .admin-modal .invalid-feedback');
+        if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      });
+      return;
+    }
     setSaving(true);
     try {
       const payload = toPayload(editing.form);
@@ -81,6 +107,7 @@ const CrudPage = ({
       if (onChanged) onChanged(saved);
     } catch (err) {
       const extra = err.details ? ` (${Object.values(err.details).join('; ')})` : '';
+      if (err.details && typeof err.details === 'object') setErrors(err.details);
       notify(`${err.message}${extra}`, 'danger');
     } finally {
       setSaving(false);
@@ -186,7 +213,7 @@ const CrudPage = ({
 
       {editing && (
         <div className="admin-modal" role="dialog" aria-modal="true" aria-label={editing.id === null ? createLabel : 'Edit'}>
-          <form className="admin-modal-card" onSubmit={save} data-testid="crud-form">
+          <form className="admin-modal-card" onSubmit={save} noValidate data-testid="crud-form">
             <div className="admin-modal-head">
               <h2 className="h5 mb-0">{editing.id === null ? createLabel : `Edit: ${itemName(editing.form)}`}</h2>
               <button type="button" className="btn-close" aria-label="Close" onClick={() => setEditing(null)}></button>
@@ -195,10 +222,11 @@ const CrudPage = ({
               <div className="row g-3">
                 {fields.map((f, i) => {
                   if (f.section) return <div key={`s${i}`} className="col-12"><h3 className="admin-form-section">{f.section}</h3></div>;
+                  if (f.render) return <div key={`r${i}`} className={f.width || 'col-12'}>{f.render(editing.form, errors)}</div>;
                   if (f.showIf && !f.showIf(editing.form)) return null;
                   return (
                     <div key={f.key} className={f.width || 'col-12'}>
-                      <Field f={f} form={editing.form} setField={setField} ctx={ctx} />
+                      <Field f={f} form={editing.form} setField={setField} ctx={ctx} error={errors[f.key]} />
                     </div>
                   );
                 })}

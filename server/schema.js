@@ -2,7 +2,7 @@
 const { getDb } = require('./db');
 const seed = require('./seed');
 
-const SCHEMA_VERSION = '3';
+const SCHEMA_VERSION = '4';
 
 const DDL = [
   `CREATE TABLE IF NOT EXISTS settings (
@@ -155,6 +155,34 @@ const DDL = [
      created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
      updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
    )`,
+  // v4: contact / advertise-with-us messages (spam-protected public form)
+  `CREATE TABLE IF NOT EXISTS messages (
+     id SERIAL PRIMARY KEY,
+     kind TEXT NOT NULL DEFAULT 'contact',
+     name TEXT NOT NULL DEFAULT '',
+     email TEXT NOT NULL DEFAULT '',
+     phone TEXT NOT NULL DEFAULT '',
+     subject TEXT NOT NULL DEFAULT '',
+     message TEXT NOT NULL DEFAULT '',
+     status TEXT NOT NULL DEFAULT 'new',
+     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+     updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+   )`,
+  // v4: first-party analytics (aggregated per day, no personal data stored)
+  `CREATE TABLE IF NOT EXISTS analytics_daily (
+     day DATE NOT NULL,
+     path TEXT NOT NULL,
+     views INTEGER NOT NULL DEFAULT 0,
+     visitors INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (day, path)
+   )`,
+  `CREATE TABLE IF NOT EXISTS analytics_dims (
+     day DATE NOT NULL,
+     dim TEXT NOT NULL,
+     value TEXT NOT NULL,
+     n INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (day, dim, value)
+   )`,
 ];
 
 let ready = null;
@@ -170,6 +198,7 @@ async function migrate() {
   for (const stmt of DDL) {
     await db.query(stmt);
   }
+  await seed.cleanupDemo(db);
   await seed.run(db);
   await db.query(
     `INSERT INTO settings (key, value) VALUES ('schema_version', $1::jsonb)

@@ -4,7 +4,7 @@ const UTTARAKHAND_DISTRICTS = [
   'champawat', 'pauri-garhwal', 'tehri-garhwal', 'uttarkashi', 'chamoli', 'rudraprayag',
 ];
 const ALL_DISTRICTS = ['pithoragarh', ...UTTARAKHAND_DISTRICTS];
-const CATEGORIES = ['national', 'uttarakhand', 'pithoragarh', 'aapki-kalam', 'explainer'];
+const CATEGORIES = ['national', 'uttarakhand', 'pithoragarh', 'aapki-kalam', 'explainer', 'health', 'sanskriti'];
 const SHOWS = ['the-social-desk', 'wardat', 'siyasatnama', 'dewal'];
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
 

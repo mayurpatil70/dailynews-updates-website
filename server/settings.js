@@ -7,6 +7,7 @@ const DEFAULT_SETTINGS = {
   taglineHi: 'खबर वही - जो हो सही',
   taglineEn: 'Only the News That Is True',
   logoUrl: '/logo.png',
+  ogImageUrl: '/og-cover.jpg', // cover image shown when a link is shared on WhatsApp / Facebook / X
   siteUrl: 'https://soarsamachar.vercel.app',
   facebookUrl: 'https://www.facebook.com/share/1AV4tkUGCB/',
   youtubeUrl: 'https://www.youtube.com/@SoarSamachar',
@@ -14,8 +15,8 @@ const DEFAULT_SETTINGS = {
   instagramUrl: '',
   twitterUrl: '',
   whatsappUrl: '',
-  contactEmail: 'contact@soarsamachar.in',
-  contactPhone: '',
+  contactEmail: 'Soarsamachar@gmail.com',
+  contactPhone: '+91 93899 25581',
   bloodHelpline: '',
   addressHi: 'पिथौरागढ़, उत्तराखंड',
   addressEn: 'Pithoragarh, Uttarakhand',
@@ -25,6 +26,21 @@ const DEFAULT_SETTINGS = {
     'Soar Samachar is a digital news platform based in Pithoragarh (Soar Valley). Our mission is to bring you accurate, unbiased and reliable news from Uttarakhand, Pithoragarh and across India.',
   footerHi: 'खबर वही - जो हो सही। पिथौरागढ़, उत्तराखंड और देश की प्रामाणिक खबरें।',
   footerEn: 'Only the news that is true. Trusted news from Pithoragarh, Uttarakhand and India.',
+  copyrightText: '© {year} Soar Samachar. All Rights Reserved.',
+  registrationNumber: 'UDYAM-UK-09-0009037',
+  // Policy pages (empty = built-in text). Blank line = new paragraph, a line starting with "## " = heading.
+  privacyHi: '',
+  privacyEn: '',
+  termsHi: '',
+  termsEn: '',
+  disclaimerHi: '',
+  disclaimerEn: '',
+  advertiseHi: '',
+  advertiseEn: '',
+  gaMeasurementId: '', // optional Google Analytics 4 ID (G-XXXXXXX); built-in analytics always run
+  googleSiteVerification: '', // optional Google Search Console HTML-tag token
+  bingSiteVerification: '',
+  seoKeywords: 'Pithoragarh news, Uttarakhand news, पिथौरागढ़ समाचार, उत्तराखंड समाचार, Soar Samachar, सोर समाचार, Kumaon news, Hindi news',
   seoTitle: 'Soar Samachar (सोर समाचार) – Pithoragarh, Uttarakhand & India News',
   seoDescription:
     'Soar Samachar brings the latest news from Pithoragarh, all 13 districts of Uttarakhand and India, plus Soar Special shows, weather, daily quotes and a blood donor network.',
@@ -35,6 +51,14 @@ const DEFAULT_SETTINGS = {
   showWeather: true,
   showQuote: true,
   showLatest: true,
+  showPithoragarh: true,
+  showUttarakhand: true,
+  showSoarSpecial: true,
+  showHealth: true,
+  showAapkiKalam: true,
+  showSanskriti: true,
+  showSocial: true,
+  showVideos: true,
   adsEnabled: true,
   adPopupEnabled: true,
   adPopupSeconds: '5',
@@ -43,6 +67,8 @@ const DEFAULT_SETTINGS = {
   adContactEn: 'For news from your area and advertising (promotion) at reasonable rates, contact',
   donorForm: DEFAULT_DONOR_FORM,
 };
+
+const LONG_TEXT_KEYS = new Set(['privacyHi', 'privacyEn', 'termsHi', 'termsEn', 'disclaimerHi', 'disclaimerEn', 'advertiseHi', 'advertiseEn']);
 
 const PRIVATE_KEYS = new Set(['admin_credentials', 'schema_version']);
 
@@ -56,6 +82,9 @@ function sanitizeSettings(input) {
     else if (key === 'fixedQuoteId') out[key] = value === null || value === '' ? null : Number(value) || null;
     else if (key === 'adPopupSeconds') out[key] = String(Math.min(30, Math.max(1, parseInt(value, 10) || 5)));
     else if (key === 'quoteMode') out[key] = value === 'fixed' ? 'fixed' : 'auto';
+    else if (key === 'gaMeasurementId') out[key] = /^G-[A-Z0-9]{4,20}$/i.test(String(value || '').trim()) ? String(value).trim().toUpperCase() : '';
+    else if (key === 'googleSiteVerification' || key === 'bingSiteVerification') out[key] = String(value || '').trim().replace(/[^\w.-]/g, '').slice(0, 120);
+    else if (LONG_TEXT_KEYS.has(key)) out[key] = String(value ?? '').slice(0, 30000);
     else out[key] = String(value ?? '').slice(0, 5000);
   }
   return out;

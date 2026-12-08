@@ -16,13 +16,22 @@ for (const file of ['.env.local', '.env']) {
 
 const express = require('express');
 const { handler } = require('./server/router');
+const { isBot } = require('./server/seo');
 
 function createApp() {
   const app = express();
   app.disable('x-powered-by');
   app.use(express.json({ limit: '8mb' }));
   app.use('/api', (req, res) => handler(req, res));
-  app.get('/sitemap.xml', (req, res) => handler(req, res));
+  for (const file of ['/sitemap.xml', '/news-sitemap.xml', '/robots.txt', '/llms.txt']) app.get(file, (req, res) => handler(req, res));
+
+  // Link-preview bots (WhatsApp, Facebook, X…) and AI crawlers get a server-rendered page with the cover image.
+  app.get(/^\/(?!api\/|static\/|.*\.[a-z0-9]+$).*/i, (req, res, next) => {
+    if (!isBot(req.headers['user-agent'])) return next();
+    req.url = `/api/og?path=${encodeURIComponent(req.path)}`;
+    req.originalUrl = req.url;
+    return handler(req, res);
+  });
 
   const buildDir = path.join(__dirname, 'build');
   if (fs.existsSync(buildDir)) {

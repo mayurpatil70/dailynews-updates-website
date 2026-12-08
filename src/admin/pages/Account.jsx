@@ -36,13 +36,22 @@ const AccountAdmin = () => {
         <div className="col-lg-6 d-flex flex-column gap-3">
           <section className="admin-card">
             <h2 className="admin-card-title"><i className="bi bi-cloud-arrow-down-fill me-2"></i>Backup</h2>
-            <p className="small text-muted">Download all content (news, episodes, quotes, donors, settings) as a JSON file. The Neon database also keeps automatic point-in-time history for restores.</p>
+            <p className="small text-muted">Download all content (news, episodes, quotes, donors, ads, messages, analytics, settings) as a JSON file. The Neon database also keeps automatic point-in-time history for restores.</p>
             <button type="button" className="btn btn-outline-danger" onClick={backup}><i className="bi bi-download me-1"></i>Download backup</button>
           </section>
           <section className="admin-card">
             <h2 className="admin-card-title"><i className="bi bi-google me-2"></i>Google Search Console</h2>
-            <p className="small text-muted mb-2">Submit this sitemap in Search Console (it updates automatically when you publish):</p>
-            <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary"><i className="bi bi-diagram-3 me-1"></i>/sitemap.xml</a>
+            <p className="small text-muted mb-2">Submit both sitemaps in Google Search Console and Bing Webmaster Tools (they update automatically when you publish):</p>
+            <div className="d-flex flex-wrap gap-2 mb-3">
+              <a href="/sitemap.xml" target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary"><i className="bi bi-diagram-3 me-1"></i>/sitemap.xml</a>
+              <a href="/news-sitemap.xml" target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary"><i className="bi bi-newspaper me-1"></i>/news-sitemap.xml</a>
+              <a href="/robots.txt" target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary"><i className="bi bi-robot me-1"></i>/robots.txt</a>
+              <a href="/llms.txt" target="_blank" rel="noreferrer" className="btn btn-sm btn-outline-secondary"><i className="bi bi-stars me-1"></i>/llms.txt</a>
+            </div>
+            <p className="small text-muted mb-0">
+              Share previews: WhatsApp, Facebook, X and AI search engines (ChatGPT, Perplexity, Claude…) receive a server-rendered page with
+              title, description, cover image, logo and structured data. Set the verification codes and cover image in <a href="/admin/settings">Site Settings</a>.
+            </p>
           </section>
         </div>
       </div>

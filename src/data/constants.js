@@ -24,6 +24,8 @@ export const CATEGORIES = [
   { slug: 'pithoragarh', hi: 'पिथौरागढ़', en: 'Pithoragarh', icon: 'bi-pin-map', path: '/pithoragarh' },
   { slug: 'aapki-kalam', hi: 'आपकी कलम', en: 'Your Pen', icon: 'bi-pen', path: '/category/aapki-kalam' },
   { slug: 'explainer', hi: 'एक्सप्लेनर', en: 'Explainer', icon: 'bi-lightbulb', path: '/category/explainer' },
+  { slug: 'health', hi: 'हेल्थ', en: 'Health', icon: 'bi-heart-pulse', path: '/category/health' },
+  { slug: 'sanskriti', hi: 'संस्कृति', en: 'Culture', icon: 'bi-flower1', path: '/category/sanskriti' },
 ];
 
 export const SHOW_META = {

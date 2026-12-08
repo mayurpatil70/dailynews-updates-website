@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { isLowPerf, onLowPerf } from './perf';
 
 /**
  * Card motion system (applies to every card already on the page AND any card rendered later,
@@ -6,7 +7,8 @@ import { useEffect } from 'react';
  *  - anticipation + overshoot (back-easing), squash & stretch (entrance + press), arcs (curved entrance path),
  *  - staging (siblings dim on hover), follow-through (badges lag & settle), slow-in/slow-out easing,
  *  - secondary actions (image zoom, shine sweep, arrow nudge), snappy timing, exaggerated press feedback (ripple).
- * Everything is CSS-driven (see App.css "MOTION"); this hook only adds classes. Honors prefers-reduced-motion.
+ * Everything is CSS-driven (see App.css "MOTION"); this hook only adds classes. Honors prefers-reduced-motion and
+ * switches itself off on low-FPS devices (utils/perf.js) so scrolling stays smooth there.
  */
 export const CARD_SELECTOR = [
   '.news-card', '.news-list', '.latest-card', '.video-card', '.episode-card', '.show-card', '.widget', '.quote-hero',
@@ -19,7 +21,7 @@ export function useCardMotion() {
   useEffect(() => {
     if (typeof window === 'undefined' || typeof IntersectionObserver === 'undefined') return undefined;
     const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (reduce) return undefined;
+    if (reduce || isLowPerf()) return undefined;
 
     const io = new IntersectionObserver(
       (entries) => {
@@ -95,7 +97,24 @@ export function useCardMotion() {
     document.addEventListener('pointerdown', onDown, { passive: true });
     document.addEventListener('click', onClick, true);
 
+    const teardown = () => {
+      io.disconnect();
+      mo.disconnect();
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('click', onClick, true);
+    };
+    // Device turned out to be slow: stop observing and show every card immediately, without motion.
+    const offLow = onLowPerf((isLow) => {
+      if (!isLow) return;
+      teardown();
+      document.querySelectorAll('.anim-card').forEach((el) => {
+        el.classList.remove('anim-wait', 'anim-entering', 'anim-pop');
+        el.classList.add('anim-in');
+      });
+    });
+
     return () => {
+      offLow();
       io.disconnect();
       mo.disconnect();
       document.removeEventListener('pointerdown', onDown);

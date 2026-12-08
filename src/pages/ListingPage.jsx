@@ -32,7 +32,7 @@ const ListingPage = ({ mode }) => {
 
   if (mode === 'category') {
     const c = categoryBySlug(slug);
-    valid = !!c && ['national', 'aapki-kalam', 'explainer'].includes(slug);
+    valid = !!c && ['national', 'aapki-kalam', 'explainer', 'health', 'sanskriti'].includes(slug);
     if (c) {
       filter = { category: slug };
       title = hi ? c.hi : c.en;
@@ -79,7 +79,13 @@ const ListingPage = ({ mode }) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, valid]);
 
-  useSeo({ title, description: `${title} — Soar Samachar` });
+  useSeo({
+    title,
+    description: hi
+      ? `${title} – सोर समाचार पर ${title} से जुड़ी ताज़ा, प्रामाणिक खबरें और अपडेट। पिथौरागढ़, उत्तराखंड और देश की खबरें।`
+      : `${title} – the latest, verified news and updates on Soar Samachar from Pithoragarh, Uttarakhand and India.`,
+    noindex: mode === 'search',
+  });
 
   if (!valid) return <NotFound />;
 

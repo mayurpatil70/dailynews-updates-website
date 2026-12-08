@@ -2,8 +2,9 @@ import React, { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useLanguage } from '../context/LanguageContext';
 import { useApi } from '../hooks/useApi';
-import { useSeo } from '../utils/seo';
-import { authorName, formatDate, paragraphs, pick } from '../utils/format';
+import { absoluteUrl, DEFAULT_COVER, useSeo } from '../utils/seo';
+import { authorName, formatDate, pick } from '../utils/format';
+import { parseBlocks } from '../utils/content';
 import { categoryBySlug, districtBySlug } from '../data/constants';
 import NewsCard, { articleLabel } from '../components/NewsCard';
 import SafeImage from '../components/common/SafeImage';
@@ -21,22 +22,39 @@ const NewsDetailPage = () => {
 
   const title = article ? pick(article, 'title', language) : '';
   const summary = article ? pick(article, 'summary', language) : '';
-  const jsonLd = useMemo(
-    () =>
-      article && {
+  const jsonLd = useMemo(() => {
+    if (!article) return null;
+    const origin = window.location.origin;
+    const url = `${origin}/news/${encodeURIComponent(article.slug)}`;
+    const c = categoryBySlug(article.category);
+    const crumbs = [{ name: 'सोर समाचार', item: `${origin}/` }];
+    if (c) crumbs.push({ name: c.hi, item: origin + c.path });
+    crumbs.push({ name: article.title_hi || article.title_en, item: url });
+    return [
+      {
         '@context': 'https://schema.org',
         '@type': 'NewsArticle',
-        headline: article.title_en || article.title_hi,
-        description: article.seo_description || article.summary_en || article.summary_hi,
-        image: article.image_url ? [article.image_url.startsWith('http') ? article.image_url : window.location.origin + article.image_url] : undefined,
+        headline: (article.title_hi || article.title_en || '').slice(0, 110),
+        alternativeHeadline: article.title_hi && article.title_en ? article.title_en.slice(0, 110) : undefined,
+        description: article.seo_description || article.summary_hi || article.summary_en,
+        image: [absoluteUrl(article.image_url || DEFAULT_COVER)],
         datePublished: article.published_at,
         dateModified: article.updated_at,
-        author: { '@type': 'Organization', name: article.author_en || 'Soar Samachar Desk' },
-        publisher: { '@type': 'Organization', name: 'Soar Samachar', logo: { '@type': 'ImageObject', url: `${window.location.origin}/logo.png` } },
-        mainEntityOfPage: window.location.href,
+        inLanguage: article.title_hi ? 'hi-IN' : 'en-IN',
+        articleSection: c ? c.en : undefined,
+        keywords: Array.isArray(article.tags) ? article.tags.join(', ') : undefined,
+        author: { '@type': 'Person', name: article.author_hi || article.author_en || 'सोर समाचार डेस्क' },
+        publisher: { '@type': 'NewsMediaOrganization', name: 'Soar Samachar', logo: { '@type': 'ImageObject', url: `${origin}/logo.png` } },
+        mainEntityOfPage: { '@type': 'WebPage', '@id': url },
+        speakable: { '@type': 'SpeakableSpecification', cssSelector: ['.article-title', '.article-summary'] },
       },
-    [article]
-  );
+      {
+        '@context': 'https://schema.org',
+        '@type': 'BreadcrumbList',
+        itemListElement: crumbs.map((x, i) => ({ '@type': 'ListItem', position: i + 1, name: x.name, item: x.item })),
+      },
+    ];
+  }, [article]);
   useSeo({
     title: article ? article.seo_title || title : '',
     description: article ? article.seo_description || summary : '',
@@ -50,7 +68,7 @@ const NewsDetailPage = () => {
   if (error) return <div className="container-xl py-5"><ErrorState onRetry={reload} /></div>;
   if (!article) return null;
 
-  const body = paragraphs(pick(article, 'content', language));
+  const body = parseBlocks(pick(article, 'content', language));
   const cat = categoryBySlug(article.category);
   const dist = districtBySlug(article.district);
   const crumbs = [];
@@ -81,7 +99,35 @@ const NewsDetailPage = () => {
             </figure>
           )}
           <div className="article-body">
-            {body.map((p, i) => <p key={i}>{p}</p>)}
+            {body.map((b, i) => {
+              if (b.type === 'image') {
+                return (
+                  <figure key={i} className="article-inline-figure" data-testid="article-inline-photo">
+                    <SafeImage src={b.src} alt={b.caption || title} />
+                    {b.caption && <figcaption>{b.caption}</figcaption>}
+                  </figure>
+                );
+              }
+              if (b.type === 'youtube') {
+                return (
+                  <figure key={i} className="article-video" data-testid="article-inline-video">
+                    <div className="ratio ratio-16x9">
+                      <iframe
+                        src={`https://www.youtube-nocookie.com/embed/${b.id}`}
+                        title={b.caption || `${t('articleVideo')}: ${title}`}
+                        loading="lazy"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                        referrerPolicy="strict-origin-when-cross-origin"
+                        allowFullScreen
+                      ></iframe>
+                    </div>
+                    {b.caption && <figcaption>{b.caption}</figcaption>}
+                  </figure>
+                );
+              }
+              if (b.type === 'invalid') return null;
+              return <p key={i}>{b.text}</p>;
+            })}
           </div>
           {Array.isArray(article.tags) && article.tags.length > 0 && (
             <div className="article-tags">

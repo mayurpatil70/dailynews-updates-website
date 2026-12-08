@@ -47,14 +47,26 @@ test.after(async () => {
   await c.end();
 });
 
-test('health + seeded content', async () => {
+const story = async (extra = {}) => {
+  const r = await request('POST', '/api/admin/articles', { title_en: `Story ${Math.random().toString(36).slice(2, 8)}`, title_hi: 'खबर', category: 'pithoragarh', content_hi: 'पहला पैरा।\n\nदूसरा पैरा।', ...extra });
+  assert.strictEqual(r.status, 201, JSON.stringify(r.body));
+  return r.body;
+};
+
+test('health + clean start (no demo stories, no stock images)', async () => {
   assert.strictEqual((await request('GET', '/api/health')).body.status, 'ok');
   const home = (await request('GET', '/api/home')).body;
-  assert.ok(home.featured.length > 0 && home.uttarakhand.length > 0 && home.pithoragarh.length > 0);
-  assert.ok(home.featured.every((a) => a.author_hi === 'सोर समाचार डेस्क' && a.author_en === 'Soar Samachar Desk'));
+  for (const k of ['latest', 'pithoragarh', 'uttarakhand', 'health', 'aapkiKalam', 'sanskriti', 'episodes']) {
+    assert.ok(Array.isArray(home[k]), k);
+    assert.strictEqual(home[k].length, 0, `${k} starts empty`);
+  }
   const boot = (await request('GET', '/api/bootstrap')).body;
   assert.strictEqual(boot.shows.length, 4);
-  assert.ok(boot.quote && boot.breaking.length > 0);
+  assert.ok(boot.shows.every((x) => x.image_url === ''), 'no stock show images');
+  assert.ok(boot.quote);
+  assert.strictEqual(boot.breaking.length, 0);
+  assert.strictEqual(boot.settings.registrationNumber, 'UDYAM-UK-09-0009037');
+  assert.strictEqual(boot.settings.ogImageUrl, '/og-cover.jpg');
   assert.strictEqual(boot.settings.facebookUrl, 'https://www.facebook.com/share/1AV4tkUGCB/');
   assert.ok(!('admin_credentials' in boot.settings));
 });
@@ -111,7 +123,7 @@ test('uploads accept real images only', async () => {
 });
 
 test('breaking news, episodes, videos, quotes, shows CRUD', async () => {
-  const art = (await request('GET', '/api/articles?limit=1')).body.items[0];
+  const art = await story();
   const b = await request('POST', '/api/admin/breaking', { text_en: 'Flash', article_id: art.id, sort_order: -5 });
   assert.strictEqual(b.status, 201);
   const boot = (await request('GET', '/api/bootstrap')).body;
@@ -173,10 +185,124 @@ test('donor registration uses the admin-defined form and lands in admin as pendi
   assert.strictEqual((await request('DELETE', `/api/admin/donors/${d.id}`)).status, 200);
 });
 
-test('sitemap lists districts, shows and articles', async () => {
+test('sitemap lists districts, shows, new sections, pages and articles', async () => {
+  const art = await story({ category: 'health' });
   const r = await request('GET', '/sitemap.xml');
   assert.match(r.headers.get('content-type'), /xml/);
-  for (const p of ['/uttarakhand/rudraprayag', '/soar-special/siyasatnama', '/news/']) assert.ok(r.body.includes(p), p);
+  for (const p of ['/uttarakhand/rudraprayag', '/soar-special/siyasatnama', `/news/${art.slug}`, '/category/health', '/category/sanskriti', '/disclaimer', '/advertise-with-us']) {
+    assert.ok(r.body.includes(p), p);
+  }
+  const news = await request('GET', '/news-sitemap.xml');
+  assert.match(news.headers.get('content-type'), /xml/);
+  assert.ok(news.body.includes('<news:news>') && news.body.includes(art.slug));
+});
+
+test('robots.txt and llms.txt are generated from settings', async () => {
+  const r = await request('GET', '/robots.txt', null, false);
+  assert.match(r.headers.get('content-type'), /text\/plain/);
+  assert.ok(r.body.includes('Disallow: /admin') && r.body.includes('Sitemap: https://soarsamachar.vercel.app/sitemap.xml'));
+  assert.ok(r.body.includes('User-agent: GPTBot') && r.body.includes('/news-sitemap.xml'));
+  const l = await request('GET', '/llms.txt', null, false);
+  assert.ok(l.body.startsWith('# Soar Samachar') && l.body.includes('## Latest stories') && l.body.includes('UDYAM-UK-09-0009037'));
+});
+
+test('link-preview bots and AI crawlers get server-rendered meta with the cover image', async () => {
+  const art = await story({ title_hi: 'बॉट परीक्षण खबर', summary_hi: 'सारांश यहाँ', content_hi: 'पहला पैरा।\n\n[youtube: https://youtu.be/dQw4w9WgXcQ]\n\nअंतिम पैरा।', image_url: '' });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const bot = await fetch(`${base}/news/${encodeURIComponent(art.slug)}`, { headers: { 'User-Agent': 'WhatsApp/2.23.20.0 A' } });
+  const html = await bot.text();
+  assert.strictEqual(bot.status, 200);
+  assert.ok(html.includes('<meta property="og:title" content="बॉट परीक्षण खबर">'));
+  assert.ok(html.includes('og-cover.jpg'), 'falls back to the site cover image');
+  assert.ok(html.includes('"@type":"NewsArticle"') && html.includes('"@type":"BreadcrumbList"') && html.includes('NewsMediaOrganization'));
+  assert.ok(html.includes('<p>पहला पैरा।</p>') && html.includes('youtube.com/watch?v=dQw4w9WgXcQ'), 'readable text for AI crawlers');
+  assert.ok(!html.includes('http-equiv="refresh"'), 'no redirect loop on the page URL itself');
+  const home = await (await fetch(`${base}/category/health`, { headers: { 'User-Agent': 'facebookexternalhit/1.1' } })).text();
+  assert.ok(home.includes('हेल्थ') && home.includes('og:image'));
+  const gpt = await fetch(`${base}/uttarakhand/chamoli`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GPTBot/1.2)' } });
+  assert.ok((await gpt.text()).includes('चमोली'));
+  const missing = await fetch(`${base}/news/nope-nope`, { headers: { 'User-Agent': 'Twitterbot/1.0' } });
+  assert.strictEqual(missing.status, 404);
+  const viaVercel = await request('GET', `/api?og=/news/${encodeURIComponent(art.slug)}`, null, false);
+  assert.ok(String(viaVercel.body).includes('बॉट परीक्षण खबर'), 'vercel rewrite form works');
+});
+
+test('photos and YouTube videos inside a story are validated', async () => {
+  const bad = await request('POST', '/api/admin/articles', { title_en: 'Media bad', category: 'national', content_en: 'Intro\n\n[youtube: https://vimeo.com/1]' });
+  assert.strictEqual(bad.status, 400);
+  assert.ok(bad.body.details.content_en);
+  const badImg = await request('POST', '/api/admin/articles', { title_en: 'Media bad 2', category: 'national', content_hi: '[photo: javascript:alert(1)]' });
+  assert.strictEqual(badImg.status, 400);
+  const ok = await story({ category: 'sanskriti', content_en: 'Intro\n\n[photo: /api/media/1 | Caption]\n\nhttps://youtu.be/dQw4w9WgXcQ\n\nEnd' });
+  const pub = (await request('GET', `/api/articles/${ok.slug}`)).body.article;
+  assert.ok(pub.content_en.includes('[photo: /api/media/1 | Caption]'));
+  const home = (await request('GET', '/api/home')).body;
+  assert.ok(home.sanskriti.some((a) => a.slug === ok.slug), 'culture section on the homepage');
+});
+
+test('contact form: validation, spam protection, admin messages', async () => {
+  const bad = await request('POST', '/api/contact', { name: 'A', email: 'nope', message: 'short' }, false);
+  assert.strictEqual(bad.status, 400);
+  assert.deepStrictEqual(Object.keys(bad.body.details).sort(), ['email', 'message', 'name']);
+  const honeypot = await request('POST', '/api/contact', { name: 'Bot', email: 'b@x.com', message: 'Buy cheap things now!!', website: 'spam.com' }, false);
+  assert.strictEqual(honeypot.status, 201);
+  const tooFast = await request('POST', '/api/contact', { name: 'Fast Bot', email: 'b@x.com', message: 'Typed in 0.2 seconds', elapsed: 200 }, false);
+  assert.strictEqual(tooFast.status, 201);
+  const good = await request('POST', '/api/contact', { name: 'Ramesh', phone: '+91 98765 43210', kind: 'advertise', subject: 'Shop', message: 'I want to advertise my shop.', elapsed: 9000 }, false);
+  assert.strictEqual(good.status, 201);
+  const list = (await request('GET', '/api/admin/messages')).body;
+  assert.strictEqual(list.length, 1, 'bots were dropped silently');
+  assert.strictEqual(list[0].kind, 'advertise');
+  assert.strictEqual(list[0].phone, '9876543210');
+  assert.strictEqual(list[0].status, 'new');
+  assert.strictEqual((await request('PUT', `/api/admin/messages/${list[0].id}`, { status: 'replied' })).body.status, 'replied');
+  assert.strictEqual((await request('PUT', `/api/admin/messages/${list[0].id}`, { status: 'weird' })).status, 400);
+  assert.strictEqual((await request('POST', '/api/admin/messages', { name: 'x' })).status, 405);
+  assert.strictEqual((await request('GET', '/api/admin/stats')).body.messages.total, 1);
+  let last;
+  for (let i = 0; i < 3; i++) last = await request('POST', '/api/contact', { name: 'Flood', email: 'f@x.com', message: 'Flooding the inbox', elapsed: 9000 }, false);
+  assert.strictEqual(last.status, 429, 'max 5 submissions per 10 minutes per device');
+  assert.strictEqual((await request('GET', '/api/admin/messages', null, false)).status, 401);
+});
+
+test('analytics: anonymous page views, bots ignored, admin report', async () => {
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const send = (body, ua) => fetch(`${base}/api/track`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'User-Agent': ua }, body: JSON.stringify(body) });
+  const phone = 'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
+  await send({ p: '/', r: 'https://www.google.com/', v: 1 }, phone);
+  await send({ p: '/', r: 'https://www.google.com/', v: 0 }, phone);
+  await send({ p: '/category/health', r: 'https://l.facebook.com/x', v: 1 }, 'Mozilla/5.0 (Windows NT 10.0) Chrome/120');
+  await send({ p: '/', v: 1 }, 'facebookexternalhit/1.1');
+  await send({ p: '/admin/articles', v: 1 }, phone);
+  const a = (await request('GET', '/api/admin/analytics?days=7')).body;
+  assert.strictEqual(a.series.length, 7);
+  assert.strictEqual(a.totals.views, 3);
+  assert.strictEqual(a.totals.visitors, 2);
+  assert.deepStrictEqual(a.pages.map((x) => [x.path, x.views]), [['/', 2], ['/category/health', 1]]);
+  assert.deepStrictEqual(a.sources.map((x) => x.value).sort(), ['facebook', 'google']);
+  assert.ok(a.devices.some((x) => x.value === 'mobile' && x.n === 2));
+  assert.strictEqual((await request('GET', '/api/admin/stats')).body.traffic.today, 3);
+  assert.strictEqual((await request('GET', '/api/admin/analytics', null, false)).status, 401);
+});
+
+test('upgrading an old database removes demo stories and stock images', async () => {
+  const { getDb } = require('../db');
+  const { ensureSchema, resetSchemaCache } = require('../schema');
+  const db = getDb();
+  const stock = 'https://images.unsplash.com/photo-1?auto=format';
+  const [demo] = await db.query(`INSERT INTO articles (slug, title_en, category, district, image_url) VALUES ('munsiyari-snowfall-tourists-arrive', 'Demo', 'pithoragarh', 'pithoragarh', $1) RETURNING id`, [stock]);
+  await db.query('INSERT INTO breaking_news (text_en, article_id) VALUES ($1, $2)', ['Demo flash', demo.id]);
+  const [own] = await db.query(`INSERT INTO articles (slug, title_en, category, image_url) VALUES ('my-own-story', 'Mine', 'national', $1) RETURNING id`, [stock]);
+  await db.query('UPDATE shows SET image_url = $1', [stock]);
+  await db.query(`UPDATE settings SET value = '"3"'::jsonb WHERE key = 'schema_version'`);
+  resetSchemaCache();
+  await ensureSchema();
+  assert.strictEqual((await db.query('SELECT 1 FROM articles WHERE id = $1', [demo.id])).length, 0, 'demo story deleted');
+  assert.strictEqual((await db.query("SELECT 1 FROM breaking_news WHERE text_en = 'Demo flash'")).length, 0, 'its breaking item too');
+  const mine = (await db.query('SELECT image_url FROM articles WHERE id = $1', [own.id]))[0];
+  assert.strictEqual(mine.image_url, '', 'admin story kept, only the stock photo removed');
+  assert.strictEqual((await db.query("SELECT 1 FROM shows WHERE image_url <> ''")).length, 0);
+  await db.query('DELETE FROM articles WHERE id = $1', [own.id]);
 });
 
 test('update password, then reset back to default', async () => {
@@ -248,12 +374,14 @@ test('advertisements: CRUD, validation, schedule, placement, click tracking', as
 });
 
 test('share page returns Open Graph tags and forwards to the article', async () => {
-  const art = (await request('GET', '/api/articles?limit=1')).body.items[0];
+  const art = await story({ title_hi: 'शेयर <script>alert(1)</script> खबर' });
   const r = await request('GET', `/api/share/${encodeURIComponent(art.slug)}`, null, false);
   assert.match(r.headers.get('content-type'), /text\/html/);
   assert.ok(r.body.includes('property="og:title"') && r.body.includes('property="og:image"'));
   assert.ok(r.body.includes(`/news/${encodeURIComponent(art.slug)}`));
-  assert.ok(!/<script>[^<]*<\/script>.*<script>/s.test(r.body));
+  assert.ok(!r.body.includes('<script>alert(1)'), 'headline is escaped');
+  assert.strictEqual((r.body.match(/<script>/g) || []).length, 1, 'only the redirect script (plus JSON-LD)');
+  assert.ok(r.body.includes('http-equiv="refresh"'), 'share links forward readers to the story');
   const missing = await fetch(`http://127.0.0.1:${server.address().port}/api/share/does-not-exist`, { redirect: 'manual' });
   assert.strictEqual(missing.status, 302);
 });

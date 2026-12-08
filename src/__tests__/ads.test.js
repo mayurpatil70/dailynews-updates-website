@@ -41,10 +41,10 @@ beforeEach(() => {
 test('no popup on first page load; popup ad appears when opening a news story, X closes it', async () => {
   mockFetch({ '/api/ads': ADS, '/api/bootstrap': withSettings() });
   renderAt('/');
-  const hero = await screen.findByTestId('hero-main');
+  const latest = await screen.findByTestId('latest-published');
   await screen.findAllByTestId(/ad-slot-/);
   expect(screen.queryByTestId('ad-popup')).toBeNull();
-  fireEvent.click(hero.querySelector('.hero-main-title a'));
+  fireEvent.click(latest.querySelector('.latest-card-title a'));
   const pop = await screen.findByTestId('ad-popup');
   expect(pop).toHaveTextContent('First Ad');
   expect(screen.getByTestId('ad-timer')).toHaveTextContent('Closes in 5s');
@@ -56,7 +56,7 @@ test('no popup on first page load; popup ad appears when opening a news story, X
 test('popup ads rotate one by one and start again after the last (banner-only ads excluded)', async () => {
   mockFetch({ '/api/ads': ADS, '/api/bootstrap': withSettings(), '/api/articles': { items: [], total: 0 } });
   const { container } = renderAt('/');
-  await screen.findByTestId('hero-main');
+  await screen.findByTestId('latest-published');
   await screen.findAllByTestId(/ad-slot-/);
   const seen = [];
   const go = async (sel) => {
@@ -74,7 +74,7 @@ test('popup ads rotate one by one and start again after the last (banner-only ad
 test('popup closes automatically after the configured seconds', async () => {
   mockFetch({ '/api/ads': ADS, '/api/bootstrap': withSettings({ adPopupSeconds: '1' }), '/api/articles': { items: [], total: 0 } });
   const { container } = renderAt('/');
-  await screen.findByTestId('hero-main');
+  await screen.findByTestId('latest-published');
   await screen.findAllByTestId(/ad-slot-/);
   fireEvent.click(container.querySelector('a.nav-item-link[href="/pithoragarh"]'));
   expect(await screen.findByTestId('ad-popup')).toHaveTextContent('Closes in 1s');
@@ -84,7 +84,7 @@ test('popup closes automatically after the configured seconds', async () => {
 test('popup can be switched off from settings', async () => {
   mockFetch({ '/api/ads': ADS, '/api/bootstrap': withSettings({ adPopupEnabled: false }), '/api/articles': { items: [], total: 0 } });
   const { container } = renderAt('/');
-  await screen.findByTestId('hero-main');
+  await screen.findByTestId('latest-published');
   await screen.findAllByTestId(/ad-slot-/);
   fireEvent.click(container.querySelector('a.nav-item-link[href="/pithoragarh"]'));
   await screen.findByText('Pithoragarh News', { selector: 'h1 span' });
@@ -94,8 +94,8 @@ test('popup can be switched off from settings', async () => {
 test('banner slots show banner ads; empty slots invite advertisers with the phone number', async () => {
   mockFetch({ '/api/ads': ADS, '/api/bootstrap': withSettings() });
   renderAt('/');
-  const top = await screen.findByTestId('ad-slot-home-top');
-  await waitFor(() => expect(top.querySelector('img')).not.toBeNull());
+  await waitFor(() => expect(screen.getByTestId('ad-slot-home-header').querySelector('img')).not.toBeNull());
+  const top = screen.getByTestId('ad-slot-home-header');
   expect(['/a1.png', '/a3.png']).toContain(top.querySelector('img').getAttribute('src'));
   expect(top.getAttribute('href')).toMatch(/^\/api\/ads\/[13]\/go$/);
 });
@@ -103,7 +103,7 @@ test('banner slots show banner ads; empty slots invite advertisers with the phon
 test('empty ad slot + contact strip show the advertisement phone number', async () => {
   mockFetch({ '/api/ads': [], '/api/bootstrap': withSettings() });
   renderAt('/');
-  const slot = await screen.findByTestId('ad-slot-home-top');
+  const slot = await screen.findByTestId('ad-slot-home-header');
   expect(slot).toHaveTextContent('Your advertisement here');
   expect(slot).toHaveAttribute('href', 'tel:+919389925581');
   const strips = screen.getAllByTestId('ad-contact');
@@ -123,7 +123,7 @@ test('Hindi: advertisement contact strip text', async () => {
 test('Most Read removed; आज का विचार is a standalone section linking to its own page; Latest Published grid', async () => {
   mockFetch({ '/api/ads': [], '/api/bootstrap': withSettings(), '/api/quotes': [BOOT.quote, { id: 2, text_en: 'Older thought', text_hi: 'पुराना विचार', author_en: 'Kabir', author_hi: 'कबीर' }] });
   const { container } = renderAt('/');
-  await screen.findByTestId('hero-main');
+  await screen.findByTestId('latest-published');
   expect(container.textContent).not.toMatch(/Most Read/);
   expect(container.querySelector('.trending-list')).toBeNull();
   const quote = screen.getByTestId('quote-widget');

@@ -36,7 +36,8 @@ export const BOOT = {
 };
 
 export const HOME = {
-  featured: [ARTICLE], uttarakhand: [ARTICLE], pithoragarh: [], national: [], explainer: [], aapkiKalam: [], trending: [ARTICLE], latest: [ARTICLE],
+  latest: [ARTICLE], pithoragarh: [], uttarakhand: [ARTICLE], health: [{ ...ARTICLE, id: 2, slug: 'health-story', category: 'health', district: null, title_en: 'Health Story', title_hi: 'हेल्थ खबर' }],
+  aapkiKalam: [], sanskriti: [{ ...ARTICLE, id: 4, slug: 'culture-story', category: 'sanskriti', district: null, title_en: 'Culture Story', title_hi: 'संस्कृति खबर' }],
   episodes: [{ id: 3, show_slug: 'wardat', slug: 'ep-1', title_en: 'Episode 1', title_hi: 'एपिसोड 1', youtube_id: 'dQw4w9WgXcQ', youtube_url: 'https://youtu.be/dQw4w9WgXcQ', episode_date: '2026-12-01' }],
 };
 

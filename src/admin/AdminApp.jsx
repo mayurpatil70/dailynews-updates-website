@@ -15,6 +15,8 @@ import DonorFormBuilder from './pages/DonorFormBuilder';
 import SettingsAdmin from './pages/Settings';
 import AccountAdmin from './pages/Account';
 import PasswordAdmin from './pages/Password';
+import MessagesAdmin from './pages/Messages';
+import AnalyticsAdmin from './pages/Analytics';
 
 const Gate = () => {
   const { user, checking } = useAdmin();
@@ -33,6 +35,8 @@ const Gate = () => {
         <Route path="ads" element={<AdsAdmin />} />
         <Route path="donors" element={<DonorsAdmin />} />
         <Route path="donor-form" element={<DonorFormBuilder />} />
+        <Route path="messages" element={<MessagesAdmin />} />
+        <Route path="analytics" element={<AnalyticsAdmin />} />
         <Route path="settings" element={<SettingsAdmin />} />
         <Route path="account" element={<AccountAdmin />} />
         <Route path="password" element={<PasswordAdmin />} />

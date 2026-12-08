@@ -30,21 +30,32 @@ fs.writeFileSync(txtPath, 'hello');
   // block slow third-party hosts the container can't reach
   await page.route(/images\.unsplash\.com|i\.ytimg\.com|fonts\.g|open-meteo|youtube/, (r) => r.abort());
 
-  // ---------------- PUBLIC HOME ----------------
+  // ---------------- PUBLIC HOME (fresh site: no demo stories, no stock images) ----------------
   await page.goto(BASE + '/');
-  await page.waitForSelector('[data-testid="hero-main"]');
+  await page.waitForSelector('#pithoragarh');
   ok('Default language is Hindi', (await page.getAttribute('html', 'lang')) === 'hi' && (await page.getAttribute('[data-testid="language-toggle"]', 'aria-checked')) === 'true');
-  ok('Hindi default: ticker "ब्रेकिंग न्यूज़" + byline "सोर समाचार डेस्क"', (await page.textContent('.topbar-ticker-label')).includes('ब्रेकिंग न्यूज़') && (await page.textContent('[data-testid="hero-main"]')).includes('सोर समाचार डेस्क'));
+  ok('Fresh site: breaking strips stay hidden until the admin adds breaking news', (await page.$('.topbar-ticker')) === null && (await page.$('[data-testid="breaking-ticker"]')) === null);
+  ok('Fresh site has no demo stories (hero removed, sections show empty state)', (await page.$('[data-testid="hero-main"]')) === null && (await page.$$('.news-card')).length === 0 && (await page.$$('.state-box')).length >= 1);
+  ok('No stock (Unsplash) images anywhere', !(await page.content()).includes('images.unsplash.com'));
+  const order = await page.evaluate(() => {
+    const sel = ['[data-testid="ad-slot-home-header"]', '#latest, [data-testid="latest-published"]', '[data-testid="quote-widget"]', '[data-testid="ad-slot-home-1"]', '#pithoragarh', '[data-testid="blood-highlight"]', '[data-testid="ad-slot-home-2"]', '#uttarakhand', '#soar-special', '#health', '#aapki-kalam', '#sanskriti', '#weather', '[data-testid="ad-slot-home-3"]', '#connect', '#videos', '[data-testid="ad-slot-home-bottom"]'];
+    const els = sel.map((x) => document.querySelector(x));
+    if (els.some((e) => !e)) return `missing ${sel[els.findIndex((e) => !e)]}`;
+    for (let i = 1; i < els.length; i++) if (!(els[i - 1].compareDocumentPosition(els[i]) & Node.DOCUMENT_POSITION_FOLLOWING)) return `out of order at ${sel[i]}`;
+    return 'ok';
+  });
+  ok('Homepage order: header ad · ताज़ा प्रकाशित · आज का विचार · ad · पिथौरागढ़ · रक्तदाता · ad · उत्तराखंड · सोर स्पेशल · हेल्थ · आपकी कलम · संस्कृति · मौसम · ad · हमसे जुड़ें · YouTube · ad', order === 'ok', order);
+  const homeHtml = await page.content();
+  ok('Hindi section titles', ['पिथौरागढ़ की खबरें', 'उत्तराखंड की खबरें', 'हेल्थ', 'संस्कृति', 'आपकी कलम', 'हमसे जुड़ें'].every((x) => homeHtml.includes(x)));
+  const footer = await page.textContent('[data-testid="site-footer"]');
+  ok('Footer: महत्वपूर्ण लिंक with About / Contact / Advertise / Privacy / Disclaimer', (await page.$$eval('.footer-links a', (a) => a.map((x) => x.getAttribute('href')))).join(',') === '/about-us,/contact-us,/advertise-with-us,/privacy-policy,/disclaimer');
+  ok('Footer: follow us, address, email, phone, copyright, registration', ['हमें फॉलो करें :-', 'पिथौरागढ़, उत्तराखंड', 'Soarsamachar@gmail.com', '+91 93899 25581', 'Soar Samachar. All Rights Reserved.', 'UDYAM-UK-09-0009037'].every((x) => footer.includes(x)), footer.slice(0, 300));
+  ok('Footer: sections / Soar Special / district chips removed', !footer.includes('सेक्शन') && !footer.includes('वारदात') && (await page.$('.footer-districts')) === null);
+  ok('Footer: "Made with ❤️ by Team HackerFromHills" links to linktr.ee', footer.includes('Made with ❤️ by Team HackerFromHills') && (await page.getAttribute('[data-testid="footer-credit"]', 'href')) === 'https://linktr.ee/hackerfromhills');
   await page.click('[data-testid="language-toggle"]');
   ok('Toggle switches to English', (await page.getAttribute('html', 'lang')) === 'en');
-  ok('Top strip label is "Breaking News"', (await page.textContent('.topbar-ticker-label')).includes('Breaking News'));
   ok('No "News Buzz"/"BUZZ" text anywhere', !(await page.content()).match(/News Buzz|BUZZ|न्यूज़ बज़/));
-  ok('Home ticker label is "Breaking News"', (await page.textContent('[data-testid="breaking-ticker"]')).includes('Breaking News'));
   ok('Bottom floating breaking bar removed', (await page.$('.floating-breaking-bar')) === null);
-  const imgBox = await page.locator('.hero-main-img').boundingBox();
-  const titleBox = await page.locator('.hero-main-title').boundingBox();
-  ok('Hero headline is NOT drawn on the image (sits below it)', titleBox.y >= imgBox.y + imgBox.height - 1, `img bottom ${Math.round(imgBox.y + imgBox.height)} title top ${Math.round(titleBox.y)}`);
-  ok('Hero byline shows "Soar Samachar Desk"', (await page.textContent('[data-testid="hero-main"]')).includes('Soar Samachar Desk'));
   ok('Tagline (EN) in header', (await page.textContent('.brand-tagline')).length > 3);
   ok('Facebook card links to page', (await page.getAttribute('[data-testid="facebook-link"]', 'href')) === 'https://www.facebook.com/share/1AV4tkUGCB/');
   ok('YouTube subscribe card present', (await page.getAttribute('[data-testid="youtube-link"]', 'href')).includes('youtube.com'));
@@ -52,20 +63,28 @@ fs.writeFileSync(txtPath, 'hello');
   ok('Weather section on homepage', await page.isVisible('[data-testid="weather-widget"]'));
   ok('"Most Read" section removed', !(await page.content()).match(/Most Read|सबसे ज़्यादा पढ़ी गई/) && (await page.$('.trending-list')) === null);
   ok('आज का विचार is a standalone section (not in sidebar)', await page.$eval('[data-testid="quote-widget"]', (el) => !el.closest('aside')));
-  ok('"Latest Published" grid present', (await page.textContent('[data-testid="latest-published"]')).includes('Latest Published') || (await page.textContent('[data-testid="latest-published"]')).includes('ताज़ा प्रकाशित'));
   const strip = await page.textContent('[data-testid="ad-contact"]');
   ok('Advertisement contact strip with +91 93899 25581', strip.includes('+91 93899 25581'), strip);
-  ok('Empty ad slot invites advertisers', (await page.getAttribute('[data-testid="ad-slot-home-top"]', 'href')) === 'tel:+919389925581');
-  await page.locator('#national').scrollIntoViewIfNeeded();
-  await page.waitForTimeout(1200);
-  const animStates = await page.$$eval('#national .news-card', (els) => els.map((e) => e.className));
-  ok('Cards get the motion system and finish their entrance animation', animStates.length > 0 && animStates.every((c) => c.includes('anim-card') && c.includes('anim-in')), animStates.join(' | '));
-  await page.evaluate(() => window.scrollTo(0, 0));
+  ok('Empty header ad slot invites advertisers', (await page.getAttribute('[data-testid="ad-slot-home-header"]', 'href')) === 'tel:+919389925581');
   ok('Thought of the day on homepage', await page.isVisible('[data-testid="quote-widget"]'));
   ok('Soar Special section shows 4 shows', (await page.$$('#soar-special [data-testid="show-card"]')).length === 4);
-  ok('Uttarakhand & Pithoragarh sections exist', (await page.$('#uttarakhand')) && (await page.$('#pithoragarh')));
   const navText = await page.textContent('.nav-links');
-  ok('Main menu items', ['Home', 'National', 'Uttarakhand', 'Pithoragarh', 'Your Pen', 'Explainer', 'Soar Special'].every((x) => navText.includes(x)), navText);
+  ok('Main menu items unchanged', ['Home', 'National', 'Uttarakhand', 'Pithoragarh', 'Your Pen', 'Explainer', 'Soar Special'].every((x) => navText.includes(x)), navText);
+  const head = await page.evaluate(() => ({
+    og: document.querySelector('meta[property="og:image"]')?.content, canon: document.querySelector('link[rel=canonical]')?.href,
+    ld: [...document.querySelectorAll('script[type="application/ld+json"]')].map((x) => x.text).join(' '),
+  }));
+  ok('Home SEO: cover image, canonical, Organization + WebSite JSON-LD', /og-cover\.jpg$/.test(head.og) && head.canon === BASE + '/' && head.ld.includes('NewsMediaOrganization') && head.ld.includes('SearchAction'), JSON.stringify(head).slice(0, 200));
+  for (const [url, testid] of [['/disclaimer', 'page-disclaimer'], ['/advertise-with-us', 'page-advertise'], ['/privacy-policy', 'page-privacy'], ['/terms-conditions', 'page-terms']]) {
+    await page.goto(BASE + url);
+    await page.waitForSelector(`[data-testid="${testid}"]`);
+  }
+  ok('Disclaimer, Advertise with us, Privacy policy and Terms pages load', true);
+  await page.goto(BASE + '/category/health');
+  await page.waitForSelector('h1.section-head-title');
+  ok('/category/health page exists', (await page.textContent('h1')).includes('Health'));
+  await page.goto(BASE + '/');
+  await page.waitForSelector('#pithoragarh');
 
   // Uttarakhand dropdown → 12 districts
   await page.click('.nav-dd:nth-of-type(1) .nav-dd-caret');
@@ -74,10 +93,9 @@ fs.writeFileSync(txtPath, 'hello');
   await page.click('.nav-dd-menu a[href="/uttarakhand/almora"]');
   await page.waitForSelector('h1.section-head-title');
   ok('District page /uttarakhand/almora loads', (await page.textContent('h1')).includes('Almora'));
-  ok('District page shows Almora story', (await page.$$('.news-card')).length >= 1);
 
   await page.goto(BASE + '/');
-  await page.waitForSelector('[data-testid="hero-main"]');
+  await page.waitForSelector('#pithoragarh');
   await page.locator('.nav-dd').nth(1).locator('.nav-dd-caret').click();
   const showsDd = await page.$$eval('.nav-dd-menu a', (a) => a.map((x) => x.textContent.trim()));
   ok('Soar Special menu lists the 4 shows', ['The Social Desk', 'Wardat', 'Siyasatnama', 'Dewal (Folk Tales)'].every((s) => showsDd.includes(s)), showsDd.join(', '));
@@ -86,18 +104,27 @@ fs.writeFileSync(txtPath, 'hello');
   // Language toggle
   await page.click('[data-testid="language-toggle"]');
   ok('Toggle switches back to Hindi', (await page.getAttribute('html', 'lang')) === 'hi' && (await page.textContent('.nav-links')).includes('उत्तराखंड'));
-  ok('Hindi byline "सोर समाचार डेस्क"', (await page.textContent('[data-testid="hero-main"]')).includes('सोर समाचार डेस्क'));
-  ok('Hindi ticker label "ब्रेकिंग न्यूज़"', (await page.textContent('.topbar-ticker-label')).includes('ब्रेकिंग न्यूज़'));
   await page.reload();
-  await page.waitForSelector('[data-testid="hero-main"]');
+  await page.waitForSelector('#pithoragarh');
   ok('Language choice persists after reload', (await page.getAttribute('html', 'lang')) === 'hi');
   await page.click('[data-testid="language-toggle"]');
 
-  // Article page
-  await page.click('.hero-main-title a');
-  await page.waitForSelector('.article-title');
-  ok('Article page byline "Soar Samachar Desk"', (await page.textContent('.article-meta')).includes('Soar Samachar Desk'));
-  ok('Article URL is a clean slug', /\/news\/[a-z0-9-]+$/.test(page.url()), page.url());
+  // ---------------- CONTACT FORM (validation + spam protection) ----------------
+  await page.goto(BASE + '/contact-us');
+  await page.waitForSelector('[data-testid="contact-form"]');
+  await page.click('[data-testid="contact-submit"]');
+  ok('Contact form: empty submit shows validation errors', (await page.$$('[data-testid="contact-form"] .invalid-feedback')).length >= 3);
+  ok('Contact form: honeypot field is hidden from people', (await page.$eval('#contact-website', (el) => el.getBoundingClientRect().right)) <= 0);
+  await page.fill('#contact-name', 'Suresh Joshi');
+  await page.fill('#contact-email', 'not-an-email');
+  await page.fill('#contact-message', 'Please cover the road problem in our village.');
+  await page.click('[data-testid="contact-submit"]');
+  ok('Contact form: invalid email rejected in the browser', (await page.textContent('[data-testid="contact-form"]')).includes('valid email'));
+  await page.fill('#contact-email', 'suresh@example.com');
+  await page.waitForTimeout(2600); // a human takes a few seconds; instant submissions are treated as bots
+  await page.click('[data-testid="contact-submit"]');
+  await page.waitForSelector('[data-testid="contact-success"]');
+  ok('Contact form: message sent', true);
 
   // ---------------- BLOOD DONOR (public) ----------------
   await page.goto(BASE + '/blood-donors');
@@ -168,6 +195,9 @@ fs.writeFileSync(txtPath, 'hello');
   await page.click('a[href="/admin/articles"]');
   await page.waitForSelector('[data-testid="admin-articles"]');
   await page.click('[data-testid="crud-new"]');
+  await page.click('[data-testid="crud-save"]');
+  ok('Admin form validation: empty headline blocked before saving', (await page.textContent('[data-testid="crud-form"]')).includes('Write the headline in Hindi or English'));
+  ok('Category list includes Health and Culture', (await page.$$eval('#f-category option', (o) => o.map((x) => x.value))).some((v) => v === 'health') && (await page.$$eval('#f-category option', (o) => o.map((x) => x.value))).includes('sanskriti'));
   ok('Article editor has NO image-URL text box (upload only)', (await page.$$('[data-testid="crud-form"] input[type=url], [data-testid="crud-form"] input[placeholder*="http" i]')).length === 0);
   await page.selectOption('#f-category', 'uttarakhand');
   await page.selectOption('#f-district', 'bageshwar');
@@ -175,6 +205,21 @@ fs.writeFileSync(txtPath, 'hello');
   await page.fill('#f-title_en', 'New bridge ready in Bageshwar');
   await page.fill('#f-summary_en', 'A new bridge connects villages.');
   await page.fill('#f-content_en', 'Para one.\n\nPara two.');
+  await page.click('#f-content_en');
+  await page.keyboard.press('End');
+  await page.click('[data-testid="f-content_en-insert-video"]');
+  await page.fill('[data-testid="f-content_en-yt-url"]', 'https://youtu.be/dQw4w9WgXcQ');
+  await page.click('[data-testid="f-content_en-yt-add"]');
+  ok('Insert YouTube video adds a media line inside the story', (await page.inputValue('#f-content_en')).includes('[youtube: https://youtu.be/dQw4w9WgXcQ]'));
+  page.once('dialog', (d) => d.accept('Bridge photo'));
+  await clearToasts();
+  await page.setInputFiles('[data-testid="f-content_en-photo-input"]', pngPath);
+  ok('Insert photo uploads and adds a photo line inside the story', (await toast()).includes('Photo added') && /\[photo: \/api\/media\/\d+ \| Bridge photo\]/.test(await page.inputValue('#f-content_en')));
+  await page.fill('#f-seo_title', 'x'.repeat(130));
+  await page.click('[data-testid="crud-save"]');
+  ok('SEO title over 120 characters is blocked with a message', (await page.textContent('[data-testid="crud-form"]')).includes('Maximum 120 characters'));
+  await page.fill('#f-seo_title', 'New bridge in Bageshwar connects 12 villages');
+  ok('Search-result preview shows the meta title', (await page.textContent('.snippet-preview')).includes('New bridge in Bageshwar connects 12 villages'));
   await page.fill('#f-content_hi', 'पहला पैराग्राफ।\n\nदूसरा पैराग्राफ।');
   ok('Author defaults to desk (EN/HI)', (await page.inputValue('#f-author_en')) === 'Soar Samachar Desk' && (await page.inputValue('#f-author_hi')) === 'सोर समाचार डेस्क');
   await clearToasts();
@@ -197,6 +242,15 @@ fs.writeFileSync(txtPath, 'hello');
   await page.click('[data-testid="crud-save"]');
   ok('Article edit saves', (await toast()).includes('saved'));
   await page.waitForSelector('text=New bridge opened in Bageshwar');
+  // a Health story so the new homepage section has content
+  await page.click('[data-testid="crud-new"]');
+  await page.selectOption('#f-category', 'health');
+  await page.fill('#f-title_en', 'Free eye camp in Pithoragarh');
+  await page.fill('#f-title_hi', 'पिथौरागढ़ में निःशुल्क नेत्र शिविर');
+  await page.fill('#f-content_en', 'Doctors will check eyes for free.');
+  await clearToasts();
+  await page.click('[data-testid="crud-save"]');
+  ok('Health story saves', (await toast()).includes('saved'));
   const media = await page.request.get(BASE + imgSrc);
   ok('Uploaded image is served', media.ok() && media.headers()['content-type'] === 'image/png');
 
@@ -271,6 +325,32 @@ fs.writeFileSync(txtPath, 'hello');
   await page.click('[data-testid="settings-save"]');
   ok('Settings save', (await toast()).includes('saved'));
 
+  const settingsText = await page.textContent('[data-testid="settings-form"]');
+  ok('Settings: share cover image, homepage sections, footer & legal, policy pages, SEO & analytics', ['Social share cover image', 'Homepage sections', 'हेल्थ (Health)', 'Registration number', 'Disclaimer – English', 'Google Search Console', 'Google Analytics 4'].every((x) => settingsText.includes(x)), ['Social share cover image', 'Homepage sections', 'हेल्थ (Health)', 'Registration number', 'Disclaimer – English', 'Google Search Console', 'Google Analytics 4'].filter((x) => !settingsText.includes(x)).join(','));
+  ok('Settings: registration number prefilled', (await page.inputValue('#f-registrationNumber')) === 'UDYAM-UK-09-0009037');
+  await page.fill('#f-gaMeasurementId', 'UA-123');
+  await page.click('[data-testid="settings-save"]');
+  ok('Settings validation: wrong GA4 id blocked', (await page.textContent('[data-testid="settings-form"]')).includes('Format: G-XXXXXXXXXX'));
+  await page.fill('#f-gaMeasurementId', '');
+
+  // Messages from the contact form
+  await page.click('a[href="/admin/messages"]');
+  await page.waitForSelector('[data-testid="admin-messages"] tr:has-text("Suresh Joshi")');
+  ok('Contact message arrives in Admin → Messages as new', (await page.locator('tr', { hasText: 'Suresh Joshi' }).textContent()).includes('new'));
+  await clearToasts();
+  await page.locator('tr', { hasText: 'Suresh Joshi' }).locator('select').selectOption('replied');
+  ok('Message status can be changed', (await toast()).includes('Updated'));
+
+  // Analytics (Playwright is flagged as automated, so record views like a normal browser would)
+  for (const p of ['/', '/', '/category/health']) {
+    await page.request.post(BASE + '/api/track', { data: { p, r: 'https://www.google.com/', v: 1 }, headers: { 'User-Agent': 'Mozilla/5.0 (Linux; Android 13) Chrome/120 Mobile Safari/537.36' } });
+  }
+  await page.click('a[href="/admin/analytics"]');
+  await page.waitForSelector('[data-testid="admin-analytics"] .an-chart');
+  const an = await page.textContent('[data-testid="admin-analytics"]');
+  ok('Analytics page: views today, top pages, sources, devices', an.includes('Page views today') && an.includes('/category/health') && an.includes('google') && an.includes('mobile'));
+  await page.screenshot({ path: path.join(OUT, 'admin-analytics.png') });
+
   // Donor form builder: add a field, remove "age"
   try {
     await page.click('a[href="/admin/donor-form"]', { timeout: 8000 });
@@ -309,12 +389,39 @@ fs.writeFileSync(txtPath, 'hello');
   await pub.route(/images\.unsplash\.com|i\.ytimg\.com|fonts\.g|open-meteo|youtube/, (r) => r.abort());
   await pub.addInitScript(() => { if (!localStorage.getItem('soar-lang')) localStorage.setItem('soar-lang', 'en'); });
   await pub.goto(BASE + '/');
-  await pub.waitForSelector('[data-testid="hero-main"]');
-  ok('New featured article is homepage lead', (await pub.textContent('.hero-main-title')).includes('New bridge opened in Bageshwar'));
+  await pub.waitForSelector('[data-testid="latest-published"]');
+  ok('New story appears in ताज़ा प्रकाशित', (await pub.textContent('[data-testid="latest-published"]')).includes('New bridge opened in Bageshwar'));
+  ok('Health story appears in the Health section', (await pub.textContent('#health')).includes('Free eye camp in Pithoragarh'));
+  await pub.locator('#uttarakhand').scrollIntoViewIfNeeded();
+  await pub.waitForTimeout(1200);
+  const animStates = await pub.$$eval('#uttarakhand .news-card', (els) => els.map((e) => e.className));
+  ok('Cards get the motion system and finish their entrance animation', animStates.length > 0 && animStates.every((c) => c.includes('anim-card') && c.includes('anim-in')), animStates.join(' | '));
+  await pub.evaluate(() => window.scrollTo(0, 0));
+  ok('Breaking News ticker (top strip + homepage box) sits above the header ad', (await pub.textContent('.topbar-ticker-label')).includes('Breaking News') && (await pub.textContent('[data-testid="breaking-ticker"]')).includes('Breaking News') && await pub.$eval('[data-testid="breaking-ticker"]', (el) => !!(el.compareDocumentPosition(document.querySelector('[data-testid="ad-slot-home-header"]')) & Node.DOCUMENT_POSITION_FOLLOWING)));
   ok('Breaking ticker shows new item', (await pub.textContent('.topbar-ticker')).includes('BREAKING: Bageshwar bridge opened'));
   const tickHref = await pub.getAttribute('.topbar-ticker-link:has-text("Bageshwar bridge")', 'href');
   ok('Breaking item opens linked story', tickHref && tickHref.startsWith('/news/new-bridge'), tickHref);
   ok('Pinned quote shown', (await pub.textContent('[data-testid="quote-widget"]')).includes('Test quote of the day'));
+  await pub.click('[data-testid="latest-published"] .latest-card-title a:has-text("New bridge opened")');
+  await pub.waitForSelector('.article-title');
+  ok('Article page byline "Soar Samachar Desk"', (await pub.textContent('.article-meta')).includes('Soar Samachar Desk'));
+  ok('Article URL is a clean slug', /\/news\/[a-z0-9-]+$/.test(pub.url()), pub.url());
+  ok('Photo inside the story is shown between paragraphs', (await pub.getAttribute('[data-testid="article-inline-photo"] img', 'src')).startsWith('/api/media/') && (await pub.textContent('[data-testid="article-inline-photo"]')).includes('Bridge photo'));
+  ok('YouTube video inside the story is embedded', (await pub.getAttribute('[data-testid="article-inline-video"] iframe', 'src')) === 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ');
+  const artSeo = await pub.evaluate(() => [...document.querySelectorAll('script[type="application/ld+json"]')].map((x) => x.text).join(' '));
+  ok('Article SEO: NewsArticle + BreadcrumbList JSON-LD', artSeo.includes('"NewsArticle"') && artSeo.includes('"BreadcrumbList"'));
+  ok('Article meta title from admin SEO field', (await pub.title()).startsWith('New bridge in Bageshwar connects 12 villages'));
+  const artSlug = pub.url().split('/news/')[1];
+  const wa = await pub.request.get(`${BASE}/news/${artSlug}`, { headers: { 'User-Agent': 'WhatsApp/2.23.20.0 A' } });
+  const waHtml = await wa.text();
+  ok('WhatsApp/Facebook preview: server-rendered title + uploaded cover image', waHtml.includes('property="og:title" content="New bridge in Bageshwar connects 12 villages"') && /og:image" content="[^"]*\/api\/media\/\d+"/.test(waHtml));
+  const gpt = await (await pub.request.get(`${BASE}/news/${artSlug}`, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; GPTBot/1.2)' } })).text();
+  ok('AI crawlers get readable story text', gpt.includes('<p>पहला पैराग्राफ।</p>'));
+  for (const [u, re] of [['/robots.txt', /Sitemap: .*sitemap\.xml/], ['/sitemap.xml', /\/category\/health/], ['/news-sitemap.xml', /news:news/], ['/llms.txt', /## Latest stories/]]) {
+    ok(`${u} is served`, re.test(await (await pub.request.get(BASE + u)).text()));
+  }
+  await pub.goto(BASE + '/');
+  await pub.waitForSelector('[data-testid="latest-published"]');
   ok('Tagline updated from settings', (await pub.textContent('.brand-tagline')).includes('Only the News That Is True!'));
   const vHref = await pub.getAttribute('[data-testid="video-card"]', 'href');
   ok('Video card redirects to YouTube', vHref === 'https://www.youtube.com/watch?v=jNQXAC9IVRw', vHref);
@@ -354,11 +461,27 @@ fs.writeFileSync(txtPath, 'hello');
   await pub.screenshot({ path: path.join(OUT, 'mobile-blood-hi.png'), fullPage: true });
   await pub.click('[data-testid="language-toggle"]');
   await pub.goto(BASE + '/');
-  await pub.waitForSelector('[data-testid="hero-main"]');
+  await pub.waitForSelector('[data-testid="latest-published"]');
   await pub.waitForTimeout(300);
   await pub.screenshot({ path: path.join(OUT, 'mobile-home.png') });
   await pub.setViewportSize({ width: 1366, height: 900 });
   await pub.screenshot({ path: path.join(OUT, 'desktop-home.png') });
+
+  // ---------------- LOW-FPS DEVICE: no card animations / hover effects ----------------
+  const slowCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const slow = await slowCtx.newPage();
+  await slow.route(/images\.unsplash\.com|i\.ytimg\.com|fonts\.g|open-meteo|youtube/, (r) => r.abort());
+  await slow.addInitScript(() => sessionStorage.setItem('soar-low-perf', 'fps'));
+  await slow.goto(BASE + '/');
+  await slow.waitForSelector('[data-testid="latest-published"] .latest-card');
+  await slow.waitForTimeout(400);
+  const slowState = await slow.evaluate(() => ({
+    low: document.documentElement.classList.contains('low-perf'),
+    waiting: document.querySelectorAll('.anim-wait, .anim-entering').length,
+    card: getComputedStyle(document.querySelector('.latest-card')).transitionDuration,
+  }));
+  ok('Low-FPS device: html.low-perf set, no card entrance animations, no hover transitions', slowState.low && slowState.waiting === 0 && /^0s(, 0s)*$/.test(slowState.card), JSON.stringify(slowState));
+  await slowCtx.close();
 
   // ---------------- ADVERTISEMENTS ----------------
   await page.click('a[href="/admin/ads"]');
@@ -384,9 +507,10 @@ fs.writeFileSync(txtPath, 'hello');
     await page.fill('#f-title_en', 'No image');
     await clearToasts();
     await page.click('[data-testid="crud-save"]');
-    const t = await toast();
+    await toast();
+    const t = await page.textContent('[data-testid="crud-form"]');
     await page.click('[data-testid="crud-form"] button:has-text("Cancel")');
-    return t.toLowerCase().includes('upload');
+    return t.includes('Please upload an image');
   })());
   ok('Paid ad (popup + banner) saves', (await addAd('Ad One', 'paid', 'both', 'https://example.com/one')).includes('saved'));
   ok('Area ad (popup only) saves', (await addAd('Ad Two', 'area', 'popup', '')).includes('saved'));
@@ -402,9 +526,9 @@ fs.writeFileSync(txtPath, 'hello');
   await ap.route(/images\.unsplash\.com|i\.ytimg\.com|fonts\.g|open-meteo|youtube/, (r) => r.abort());
   await ap.addInitScript(() => localStorage.setItem('soar-lang', 'en'));
   await ap.goto(BASE + '/');
-  await ap.waitForSelector('[data-testid="hero-main"]');
-  await ap.waitForSelector('[data-testid="ad-slot-home-top"] img');
-  ok('Banner slot shows the banner ad', (await ap.getAttribute('[data-testid="ad-slot-home-top"]', 'href')).startsWith('/api/ads/'));
+  await ap.waitForSelector('[data-testid="latest-published"]');
+  await ap.waitForSelector('[data-testid="ad-slot-home-header"] img');
+  ok('Header banner slot shows the banner ad', (await ap.getAttribute('[data-testid="ad-slot-home-header"]', 'href')).startsWith('/api/ads/'));
   ok('No popup on first page load', (await ap.$('[data-testid="ad-popup"]')) === null);
   const titles = [];
   const navAndRead = async (sel) => {
@@ -412,7 +536,7 @@ fs.writeFileSync(txtPath, 'hello');
     await ap.waitForSelector('[data-testid="ad-popup"]');
     titles.push(await ap.textContent('[data-testid="ad-popup-title"]'));
   };
-  await navAndRead('[data-testid="hero-main"] .hero-main-title a');
+  await navAndRead('[data-testid="latest-published"] .latest-card-title a');
   ok('Popup ad appears when opening a news story (newest ad first, same order as admin list)', titles[0] === 'Ad Two', titles[0]);
   ok('Popup shows 5-second countdown', (await ap.textContent('[data-testid="ad-timer"]')).includes('5'));
   await ap.click('[data-testid="ad-close"]');
@@ -433,7 +557,7 @@ fs.writeFileSync(txtPath, 'hello');
   ok('Share link has Open Graph preview tags', (await share.text()).includes('og:image'));
   await ap.setViewportSize({ width: 390, height: 844 });
   await ap.goto(BASE + '/');
-  await ap.waitForSelector('[data-testid="hero-main"]');
+  await ap.waitForSelector('[data-testid="latest-published"]');
   await ap.click('[data-testid="latest-published"] .latest-card-title a');
   await ap.waitForSelector('[data-testid="ad-popup"]');
   await ap.waitForTimeout(700);

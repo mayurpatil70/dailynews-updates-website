@@ -2,75 +2,72 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSite } from '../../context/SiteContext';
-import { UTTARAKHAND_DISTRICTS } from '../../data/constants';
 import SocialIcons from '../SocialIcons';
+
+export const CREDIT_URL = 'https://linktr.ee/hackerfromhills';
+
+/** Copyright line from Admin → Site Settings ("{year}" is replaced with the current year). */
+export const copyrightLine = (text) =>
+  String(text || '© {year} Soar Samachar. All Rights Reserved.').replace(/\{year\}/g, String(new Date().getFullYear()));
 
 const Footer = () => {
   const { language, t } = useLanguage();
-  const { settings, shows } = useSite();
+  const { settings } = useSite();
   const hi = language === 'hi';
+  const phone = settings.contactPhone || '';
+  const address = hi ? settings.addressHi : settings.addressEn;
   return (
-    <footer className="site-footer">
+    <footer className="site-footer" data-testid="site-footer">
       <div className="container-xl py-5">
         <div className="row g-4">
-          <div className="col-lg-4">
+          <div className="col-lg-5">
             <Link to="/" className="d-flex align-items-center gap-3 text-decoration-none mb-3">
-              <img src={settings.logoUrl || '/logo.png'} alt="" className="footer-logo" width="56" height="56" />
+              <img src={settings.logoUrl || '/logo.png'} alt={`${settings.siteNameEn} logo`} className="footer-logo" width="56" height="56" loading="lazy" />
               <div>
                 <div className="footer-brand">{hi ? settings.siteNameHi : settings.siteNameEn}</div>
                 <div className="footer-tagline">{hi ? settings.taglineHi : settings.taglineEn}</div>
               </div>
             </Link>
-            <p className="footer-text">{hi ? settings.footerHi : settings.footerEn}</p>
-            <h6 className="footer-head">{t('followUs')}</h6>
+            <h6 className="footer-head">{t('followUs')} :-</h6>
             <SocialIcons className="footer-social" size="lg" />
           </div>
-          <div className="col-6 col-lg-2">
-            <h6 className="footer-head">{t('sections')}</h6>
-            <ul className="footer-links">
-              <li><Link to="/category/national">{t('nav_national')}</Link></li>
-              <li><Link to="/uttarakhand">{t('nav_uttarakhand')}</Link></li>
-              <li><Link to="/pithoragarh">{t('nav_pithoragarh')}</Link></li>
-              <li><Link to="/category/aapki-kalam">{t('nav_aapkiKalam')}</Link></li>
-              <li><Link to="/category/explainer">{t('nav_explainer')}</Link></li>
-              <li><Link to="/blood-donors">{t('nav_bloodDonors')}</Link></li>
-            </ul>
-          </div>
-          <div className="col-6 col-lg-2">
-            <h6 className="footer-head">{t('nav_soarSpecial')}</h6>
-            <ul className="footer-links">
-              {shows.map((s) => (
-                <li key={s.slug}><Link to={`/soar-special/${s.slug}`}>{hi ? s.name_hi : s.name_en}</Link></li>
-              ))}
-            </ul>
-            <h6 className="footer-head mt-3">{t('quickLinks')}</h6>
+
+          <div className="col-sm-6 col-lg-3">
+            <h6 className="footer-head">{t('importantLinks')}</h6>
             <ul className="footer-links">
               <li><Link to="/about-us">{t('aboutUs')}</Link></li>
               <li><Link to="/contact-us">{t('contactUs')}</Link></li>
+              <li><Link to="/advertise-with-us">{t('advertiseWithUs')}</Link></li>
               <li><Link to="/privacy-policy">{t('privacyPolicy')}</Link></li>
-              <li><Link to="/terms-conditions">{t('terms')}</Link></li>
+              <li><Link to="/disclaimer">{t('disclaimer')}</Link></li>
             </ul>
           </div>
-          <div className="col-lg-4">
-            <h6 className="footer-head">{t('districts')}</h6>
-            <div className="footer-districts">
-              <Link to="/pithoragarh">{hi ? 'पिथौरागढ़' : 'Pithoragarh'}</Link>
-              {UTTARAKHAND_DISTRICTS.map((d) => (
-                <Link key={d.slug} to={`/uttarakhand/${d.slug}`}>{hi ? d.hi : d.en}</Link>
-              ))}
-            </div>
-            <div className="footer-contact mt-3">
-              {(hi ? settings.addressHi : settings.addressEn) && <div><i className="bi bi-geo-alt me-2"></i>{hi ? settings.addressHi : settings.addressEn}</div>}
+
+          <div className="col-sm-6 col-lg-4">
+            <h6 className="footer-head">{t('contactInfo')}</h6>
+            <address className="footer-contact mb-0">
+              {address && <div><i className="bi bi-geo-alt me-2"></i>{address}</div>}
               {settings.contactEmail && <div><i className="bi bi-envelope me-2"></i><a href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a></div>}
-              {settings.contactPhone && <div><i className="bi bi-telephone me-2"></i><a href={`tel:${settings.contactPhone}`}>{settings.contactPhone}</a></div>}
-            </div>
+              {phone && <div><i className="bi bi-telephone me-2"></i><a href={`tel:${phone.replace(/[^+\d]/g, '')}`}>{phone}</a></div>}
+            </address>
           </div>
         </div>
       </div>
       <div className="footer-bottom">
-        <div className="container-xl d-flex flex-wrap justify-content-between gap-2 py-3">
-          <span>© {new Date().getFullYear()} {settings.siteNameEn} ({settings.siteNameHi}). {t('allRightsReserved')}</span>
-          <span className="opacity-75">{settings.taglineHi}</span>
+        <div className="container-xl d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
+          <div className="d-flex flex-column gap-1">
+            <span data-testid="footer-copyright">{copyrightLine(settings.copyrightText)}</span>
+            {settings.registrationNumber && (
+              <span className="opacity-75" data-testid="footer-registration">{t('registrationNo')} :- {settings.registrationNumber}</span>
+            )}
+          </div>
+          <div className="d-flex flex-column align-items-sm-end gap-1">
+            <span className="footer-credit">
+              {t('madeWithLove')} <span className="footer-heart" role="img" aria-label="love">❤️</span> {t('byTeam')}{' '}
+              <a href={CREDIT_URL} target="_blank" rel="noopener noreferrer" data-testid="footer-credit">Team HackerFromHills</a>
+            </span>
+            <Link to="/terms-conditions" className="footer-mini-link">{t('terms')}</Link>
+          </div>
         </div>
       </div>
     </footer>

@@ -5,6 +5,7 @@ import { useTheme } from '../context/ThemeContext';
 
 const NAV = [
   { to: '/admin', end: true, icon: 'bi-speedometer2', label: 'Dashboard' },
+  { to: '/admin/analytics', icon: 'bi-graph-up-arrow', label: 'Analytics' },
   { to: '/admin/articles', icon: 'bi-newspaper', label: 'News Articles' },
   { to: '/admin/breaking', icon: 'bi-lightning-charge-fill', label: 'Breaking News' },
   { to: '/admin/shows', icon: 'bi-collection-play-fill', label: 'Soar Special Shows' },
@@ -14,7 +15,8 @@ const NAV = [
   { to: '/admin/quotes', icon: 'bi-chat-quote-fill', label: 'Daily Quotes' },
   { to: '/admin/donors', icon: 'bi-droplet-fill', label: 'Blood Donors' },
   { to: '/admin/donor-form', icon: 'bi-ui-checks', label: 'Donor Form Builder' },
-  { to: '/admin/settings', icon: 'bi-gear-fill', label: 'Site Settings' },
+  { to: '/admin/messages', icon: 'bi-envelope-paper-fill', label: 'Messages' },
+  { to: '/admin/settings', icon: 'bi-gear-fill', label: 'Site Settings & SEO' },
   { to: '/admin/password', icon: 'bi-shield-lock-fill', label: 'Update / Reset Password' },
   { to: '/admin/account', icon: 'bi-cloud-arrow-down-fill', label: 'Backup & SEO' },
 ];

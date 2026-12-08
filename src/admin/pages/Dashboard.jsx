@@ -31,6 +31,8 @@ const Dashboard = () => {
         <Link to="/admin/articles" className="btn btn-danger"><i className="bi bi-plus-lg me-1"></i>Add news</Link>
       </div>
       <div className="stat-grid">
+        <Stat icon="bi-graph-up-arrow" label="Page views today" value={s?.traffic?.today} sub={s && s.traffic && `${s.traffic.visitors_today} visitors · ${s.traffic.week} views this week`} to="/admin/analytics" color="success" />
+        <Stat icon="bi-envelope-paper-fill" label="Messages" value={s?.messages?.total} sub={s && s.messages && `${s.messages.unread} new`} to="/admin/messages" color="info" />
         <Stat icon="bi-newspaper" label="News articles" value={s?.articles.total} sub={s && `${s.articles.published} live · ${s.articles.views} views`} to="/admin/articles" />
         <Stat icon="bi-lightning-charge-fill" label="Breaking items" value={s?.breaking.total} sub={s && `${s.breaking.active} active`} to="/admin/breaking" color="warning" />
         <Stat icon="bi-play-btn-fill" label="Soar Special episodes" value={s?.episodes.total} to="/admin/episodes" color="primary" />
@@ -40,6 +42,18 @@ const Dashboard = () => {
         <Stat icon="bi-megaphone-fill" label="Advertisements" value={s?.ads?.total} sub={s && s.ads && `${s.ads.active} active · ${s.ads.clicks} clicks`} to="/admin/ads" color="warning" />
         <Stat icon="bi-images" label="Uploaded images" value={s?.media.total} sub={s && `${(s.media.bytes / 1024 / 1024).toFixed(1)} MB`} to="/admin/articles" color="secondary" />
       </div>
+      {s && s.messages && s.messages.unread > 0 && (
+        <div className="alert alert-info mt-3 d-flex align-items-center justify-content-between">
+          <span><i className="bi bi-envelope-exclamation me-2"></i>{s.messages.unread} new message(s) from the Contact / Advertise forms.</span>
+          <Link to="/admin/messages" className="btn btn-sm btn-info">Open</Link>
+        </div>
+      )}
+      {s && s.articles.total === 0 && (
+        <div className="alert alert-light border mt-3">
+          <i className="bi bi-stars me-2 text-danger"></i>The website starts empty — no demo stories or stock photos. Add your first story in <Link to="/admin/articles">News Articles</Link>,
+          upload show images in <Link to="/admin/shows">Soar Special Shows</Link> and set the logo / share cover image in <Link to="/admin/settings">Site Settings</Link>.
+        </div>
+      )}
       {s && s.donors.pending > 0 && (
         <div className="alert alert-warning mt-3 d-flex align-items-center justify-content-between">
           <span><i className="bi bi-hourglass-split me-2"></i>{s.donors.pending} blood donor registration(s) waiting for approval.</span>

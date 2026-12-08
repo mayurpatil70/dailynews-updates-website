@@ -8,6 +8,7 @@ import AdInterstitial from './components/ads/AdInterstitial';
 import AdContactStrip from './components/ads/AdContactStrip';
 import QuotesPage from './pages/QuotesPage';
 import { useCardMotion } from './utils/motion';
+import { usePageTracking } from './utils/analytics';
 import TopBar from './components/Header/TopBar';
 import Navbar from './components/Header/Navbar';
 import Footer from './components/Footer/Footer';
@@ -18,7 +19,7 @@ import { EpisodePage, ShowPage, SoarSpecialPage } from './pages/SoarSpecialPages
 import BloodDonorsPage from './pages/BloodDonorsPage';
 import AboutPage from './pages/AboutPage';
 import ContactPage from './pages/ContactPage';
-import { PrivacyPolicyPage, TermsPage } from './pages/StaticPages';
+import { AdvertisePage, DisclaimerPage, PrivacyPolicyPage, TermsPage } from './pages/StaticPages';
 import { Loader, NotFound } from './components/common/States';
 import './App.css';
 
@@ -47,6 +48,7 @@ const PublicLayout = ({ children }) => (
 export const AppRoutes = () => {
   const { pathname } = useLocation();
   useCardMotion();
+  usePageTracking();
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return (
       <Suspense fallback={<Loader />}>
@@ -77,6 +79,8 @@ export const AppRoutes = () => {
         <Route path="/contact-us" element={<ContactPage />} />
         <Route path="/privacy-policy" element={<PrivacyPolicyPage />} />
         <Route path="/terms-conditions" element={<TermsPage />} />
+        <Route path="/disclaimer" element={<DisclaimerPage />} />
+        <Route path="/advertise-with-us" element={<AdvertisePage />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </PublicLayout>

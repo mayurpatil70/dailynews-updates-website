@@ -98,6 +98,11 @@ const Navbar = () => {
           <NavLink to="/pithoragarh" className="nav-item-link">{t('nav_pithoragarh')}</NavLink>
           <NavLink to="/category/aapki-kalam" className="nav-item-link">{t('nav_aapkiKalam')}</NavLink>
           <NavLink to="/category/explainer" className="nav-item-link">{t('nav_explainer')}</NavLink>
+          <Dropdown id="py" label={t('nav_paryatan')} to="/paryatan" open={open} setOpen={setOpen}>
+            <Link to="/category/mandir" className="nav-dd-item" onClick={close}><i className="bi bi-bank me-2"></i>{t('mandir')}</Link>
+            <Link to="/category/paryatan-sthal" className="nav-dd-item" onClick={close}><i className="bi bi-image-alt me-2"></i>{t('otherTouristPlaces')}</Link>
+            <Link to="/paryatan" className="nav-dd-item fw-bold border-top" onClick={close}>{t('allParyatan')}</Link>
+          </Dropdown>
           <Dropdown id="ss" label={t('nav_soarSpecial')} to="/soar-special" open={open} setOpen={setOpen}>
             {shows.map((s) => (
               <Link key={s.slug} to={`/soar-special/${s.slug}`} className="nav-dd-item" onClick={close}>
@@ -143,6 +148,18 @@ const Navbar = () => {
           <NavLink to="/pithoragarh" className="mobile-link">{t('nav_pithoragarh')}</NavLink>
           <NavLink to="/category/aapki-kalam" className="mobile-link">{t('nav_aapkiKalam')}</NavLink>
           <NavLink to="/category/explainer" className="mobile-link">{t('nav_explainer')}</NavLink>
+          <div className="mobile-group">
+            <button type="button" className="mobile-link w-100" onClick={() => setMobileSub(mobileSub === 'py' ? null : 'py')} aria-expanded={mobileSub === 'py'}>
+              {t('nav_paryatan')} <i className={`bi bi-chevron-down ms-auto ${mobileSub === 'py' ? 'rot' : ''}`}></i>
+            </button>
+            {mobileSub === 'py' && (
+              <div className="mobile-sub">
+                <Link to="/paryatan" className="mobile-chip fw-bold">{t('allParyatan')}</Link>
+                <Link to="/category/mandir" className="mobile-chip">{t('mandir')}</Link>
+                <Link to="/category/paryatan-sthal" className="mobile-chip">{t('otherTouristPlaces')}</Link>
+              </div>
+            )}
+          </div>
           <div className="mobile-group">
             <button type="button" className="mobile-link w-100" onClick={() => setMobileSub(mobileSub === 'ss' ? null : 'ss')} aria-expanded={mobileSub === 'ss'}>
               {t('nav_soarSpecial')} <i className={`bi bi-chevron-down ms-auto ${mobileSub === 'ss' ? 'rot' : ''}`}></i>

@@ -50,9 +50,10 @@ const SnippetPreview = ({ form }) => {
 const ArticlesAdmin = () => (
   <CrudPage
     resource="articles"
+    loadRow
     title="News Articles"
     icon="bi-newspaper"
-    description="Publish, edit and delete news for every section (incl. Health and Culture) and all 13 districts. Add photos or YouTube videos inside the story with the buttons above the story box."
+    description="Publish, edit and delete news for every section (incl. Health, Culture, Temples and Other Tourist Places) and all 13 districts. Add photos or YouTube videos inside the story with the buttons above the story box."
     createLabel="Add news"
     serverFilters={[
       { key: 'category', label: 'Category', options: categoryOptions },

@@ -18,8 +18,10 @@ const Stat = ({ icon, label, value, sub, to, color = 'danger' }) => (
 const Dashboard = () => {
   const { user, notify } = useAdmin();
   const [s, setS] = useState(null);
+  const [account, setAccount] = useState(null);
   useEffect(() => {
     api('/api/admin/stats', { admin: true }).then(setS).catch((e) => notify(e.message, 'danger'));
+    api('/api/admin/account', { admin: true }).then(setAccount).catch(() => {});
   }, [notify]);
   return (
     <div className="admin-page" data-testid="admin-dashboard">
@@ -30,6 +32,16 @@ const Dashboard = () => {
         </div>
         <Link to="/admin/articles" className="btn btn-danger"><i className="bi bi-plus-lg me-1"></i>Add news</Link>
       </div>
+      {account && account.usingDefaultPassword && (
+        <div className="alert alert-danger d-flex align-items-center justify-content-between gap-2 flex-wrap" data-testid="default-password-warning">
+          <span>
+            <i className="bi bi-shield-exclamation me-2"></i>
+            <strong>Security:</strong> the admin panel still uses the default password, which is written in the project's source code.
+            Change it now so nobody else can log in.
+          </span>
+          <Link to="/admin/password" className="btn btn-sm btn-danger">Change password</Link>
+        </div>
+      )}
       <div className="stat-grid">
         <Stat icon="bi-graph-up-arrow" label="Page views today" value={s?.traffic?.today} sub={s && s.traffic && `${s.traffic.visitors_today} visitors · ${s.traffic.week} views this week`} to="/admin/analytics" color="success" />
         <Stat icon="bi-envelope-paper-fill" label="Messages" value={s?.messages?.total} sub={s && s.messages && `${s.messages.unread} new`} to="/admin/messages" color="info" />

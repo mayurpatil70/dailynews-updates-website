@@ -2,7 +2,7 @@
 const { getDb } = require('./db');
 const seed = require('./seed');
 
-const SCHEMA_VERSION = '4';
+const SCHEMA_VERSION = '5';
 
 const DDL = [
   `CREATE TABLE IF NOT EXISTS settings (
@@ -183,6 +183,9 @@ const DDL = [
      n INTEGER NOT NULL DEFAULT 0,
      PRIMARY KEY (day, dim, value)
    )`,
+  // v5: top advertisement slider + separate WhatsApp number per ad
+  `ALTER TABLE ads ADD COLUMN IF NOT EXISTS top_slider BOOLEAN NOT NULL DEFAULT false`,
+  `ALTER TABLE ads ADD COLUMN IF NOT EXISTS whatsapp TEXT NOT NULL DEFAULT ''`,
 ];
 
 let ready = null;

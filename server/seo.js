@@ -16,6 +16,8 @@ const CATEGORY_NAMES = {
   explainer: ['एक्सप्लेनर', 'Explainer'],
   health: ['हेल्थ', 'Health'],
   sanskriti: ['संस्कृति', 'Culture'],
+  mandir: ['मंदिर', 'Temples'],
+  'paryatan-sthal': ['अन्य पर्यटन स्थल', 'Other Tourist Places'],
 };
 const DISTRICT_NAMES = {
   pithoragarh: ['पिथौरागढ़', 'Pithoragarh'], dehradun: ['देहरादून', 'Dehradun'], haridwar: ['हरिद्वार', 'Haridwar'],
@@ -166,6 +168,12 @@ async function describePath(db, settings, base, path) {
     out.description = `${name[0]} – ${settings.siteNameHi} पर ${name[0]} की ताज़ा और प्रामाणिक खबरें। Latest ${name[1]} from ${settings.siteNameEn}.`;
     crumbs.push({ name: name[0], url: `${base}${path}` });
     out.list = await db.query(`${LIST_SQL} AND category = $1 ORDER BY published_at DESC LIMIT 30`, [slug]);
+  } else if (path === '/paryatan') {
+    out.title = 'पर्यटन – मंदिर व पर्यटन स्थल (Tourism)';
+    out.heading = 'पर्यटन';
+    out.description = `पिथौरागढ़ व उत्तराखंड के मंदिर और पर्यटन स्थल – ${settings.siteNameHi}। Temples and tourist places of Pithoragarh and Uttarakhand.`;
+    crumbs.push({ name: 'पर्यटन', url: `${base}${path}` });
+    out.list = await db.query(`${LIST_SQL} AND category = ANY($1::text[]) ORDER BY published_at DESC LIMIT 30`, [C.TOURISM]);
   } else if ((m = path.match(/^\/uttarakhand\/([\w-]+)$/))) {
     const d = DISTRICT_NAMES[m[1]];
     if (!d) return { ...out, status: 404 };
@@ -226,7 +234,7 @@ function renderPage(settings, base, path, d, { redirect } = {}) {
   const nav = [
     ['/', 'होम'], ['/category/national', 'राष्ट्रीय'], ['/uttarakhand', 'उत्तराखंड'], ['/pithoragarh', 'पिथौरागढ़'],
     ['/category/health', 'हेल्थ'], ['/category/sanskriti', 'संस्कृति'], ['/category/aapki-kalam', 'आपकी कलम'],
-    ['/category/explainer', 'एक्सप्लेनर'], ['/soar-special', 'सोर स्पेशल'], ['/blood-donors', 'रक्तदाता अभियान'],
+    ['/category/explainer', 'एक्सप्लेनर'], ['/paryatan', 'पर्यटन'], ['/soar-special', 'सोर स्पेशल'], ['/blood-donors', 'रक्तदाता अभियान'],
   ];
   const body = d.body.map((b) => {
     if (b.type === 'image') return `<figure><img src="${e(b.src)}" alt="${e(b.caption || d.heading)}">${b.caption ? `<figcaption>${e(b.caption)}</figcaption>` : ''}</figure>`;
@@ -315,12 +323,13 @@ async function sitemap(db, settings, req) {
     ['/', 'hourly', '1.0'], ['/category/national', 'hourly', '0.9'], ['/uttarakhand', 'hourly', '0.9'],
     ['/pithoragarh', 'hourly', '0.9'], ['/category/health', 'daily', '0.8'], ['/category/sanskriti', 'daily', '0.8'],
     ['/category/aapki-kalam', 'daily', '0.7'], ['/category/explainer', 'daily', '0.7'],
+    ['/paryatan', 'daily', '0.7'], ['/category/mandir', 'weekly', '0.6'], ['/category/paryatan-sthal', 'weekly', '0.6'],
     ['/soar-special', 'daily', '0.8'], ['/blood-donors', 'weekly', '0.8'], ['/aaj-ka-vichar', 'daily', '0.5'], ['/about-us', 'monthly', '0.4'],
     ['/contact-us', 'monthly', '0.4'], ['/advertise-with-us', 'monthly', '0.4'], ['/privacy-policy', 'yearly', '0.2'],
     ['/terms-conditions', 'yearly', '0.2'], ['/disclaimer', 'yearly', '0.2'],
   ].map(([loc, freq, pr]) => ({ loc, freq, pr }));
   C.UTTARAKHAND_DISTRICTS.forEach((d) => urls.push({ loc: `/uttarakhand/${d}`, freq: 'daily', pr: '0.7' }));
-  C.SHOWS.forEach((s) => urls.push({ loc: `/soar-special/${s}`, freq: 'weekly', pr: '0.7' }));
+  (await db.query('SELECT slug FROM shows ORDER BY sort_order')).forEach((s) => urls.push({ loc: `/soar-special/${encodeURIComponent(s.slug)}`, freq: 'weekly', pr: '0.7' }));
   const arts = await db.query('SELECT slug, image_url, title_hi, title_en, updated_at FROM articles WHERE is_published ORDER BY published_at DESC LIMIT 5000');
   arts.forEach((a) => urls.push({
     loc: `/news/${encodeURIComponent(a.slug)}`, lastmod: new Date(a.updated_at).toISOString(), freq: 'weekly', pr: '0.6',

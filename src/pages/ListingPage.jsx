@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api, toQuery } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
-import { categoryBySlug, districtBySlug, UTTARAKHAND_DISTRICTS } from '../data/constants';
+import { categoryBySlug, districtBySlug, TOURISM, UTTARAKHAND_DISTRICTS } from '../data/constants';
 import { useSeo } from '../utils/seo';
 import { formatDate } from '../utils/format';
 import NewsCard from '../components/NewsCard';
@@ -32,12 +32,17 @@ const ListingPage = ({ mode }) => {
 
   if (mode === 'category') {
     const c = categoryBySlug(slug);
-    valid = !!c && ['national', 'aapki-kalam', 'explainer', 'health', 'sanskriti'].includes(slug);
+    valid = !!c && ['national', 'aapki-kalam', 'explainer', 'health', 'sanskriti', 'mandir', 'paryatan-sthal'].includes(slug);
     if (c) {
       filter = { category: slug };
       title = hi ? c.hi : c.en;
       icon = c.icon;
+      if (TOURISM.includes(slug)) crumbs = [{ to: '/paryatan', label: t('nav_paryatan') }];
     }
+  } else if (mode === 'paryatan') {
+    filter = { category: 'paryatan' };
+    title = t('paryatanNews');
+    icon = 'bi-signpost-split-fill';
   } else if (mode === 'uttarakhand') {
     filter = { category: 'uttarakhand' };
     title = t('uttarakhandNews');
@@ -118,6 +123,16 @@ const ListingPage = ({ mode }) => {
               </Link>
             ))}
           </div>
+        </div>
+      )}
+
+      {(mode === 'paryatan' || (mode === 'category' && TOURISM.includes(slug))) && (
+        <div className="district-chips mb-4" data-testid="tourism-chips">
+          <Link to="/paryatan" className={`district-chip ${mode === 'paryatan' ? 'active' : ''}`}>{t('allParyatan')}</Link>
+          {TOURISM.map((c) => {
+            const cat = categoryBySlug(c);
+            return <Link key={c} to={cat.path} className={`district-chip ${slug === c ? 'active' : ''}`}><i className={`bi ${cat.icon} me-1`}></i>{hi ? cat.hi : cat.en}</Link>;
+          })}
         </div>
       )}
 

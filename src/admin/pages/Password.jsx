@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { api } from '../../api/client';
+import { api, setToken } from '../../api/client';
 import { useAdmin } from '../AdminContext';
 
 export function passwordStrength(pw) {
@@ -53,9 +53,10 @@ const PasswordAdmin = () => {
     setBusy('update');
     try {
       const r = await api('/api/admin/password', { method: 'PUT', admin: true, body: form });
+      if (r.token) setToken(r.token); // this device stays logged in; other devices are signed out
       setUser((u) => ({ ...u, username: r.username }));
       setForm({ currentPassword: '', newUsername: r.username, newPassword: '', confirmPassword: '' });
-      notify('Password updated ✓ — use the new password next time you log in');
+      notify('Password updated ✓ — other devices have been logged out');
       load();
     } catch (err) {
       notify(err.message, 'danger');

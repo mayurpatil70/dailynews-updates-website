@@ -26,7 +26,12 @@ export const CATEGORIES = [
   { slug: 'explainer', hi: 'एक्सप्लेनर', en: 'Explainer', icon: 'bi-lightbulb', path: '/category/explainer' },
   { slug: 'health', hi: 'हेल्थ', en: 'Health', icon: 'bi-heart-pulse', path: '/category/health' },
   { slug: 'sanskriti', hi: 'संस्कृति', en: 'Culture', icon: 'bi-flower1', path: '/category/sanskriti' },
+  { slug: 'mandir', hi: 'मंदिर', en: 'Temples', icon: 'bi-bank', path: '/category/mandir' },
+  { slug: 'paryatan-sthal', hi: 'अन्य पर्यटन स्थल', en: 'Other Tourist Places', icon: 'bi-image-alt', path: '/category/paryatan-sthal' },
 ];
+
+/** पर्यटन (Tourism) groups two categories; /paryatan lists both. */
+export const TOURISM = ['mandir', 'paryatan-sthal'];
 
 export const SHOW_META = {
   'the-social-desk': { icon: 'bi-people-fill', color: '#0d6efd' },

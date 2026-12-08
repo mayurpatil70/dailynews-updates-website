@@ -65,6 +65,7 @@ test('homepage sections follow the new order, with ads in between', async () => 
     ['#health', 'health'],
     ['#aapki-kalam', 'aapki-kalam'],
     ['#sanskriti', 'sanskriti'],
+    ['#paryatan', 'paryatan'],
     ['#weather', 'weather'],
     ['[data-testid="ad-slot-home-3"]', 'ad3'],
     ['#connect', 'connect'],
@@ -83,18 +84,24 @@ test('homepage sections follow the new order, with ads in between', async () => 
   expect(container.querySelector('#health')).toHaveTextContent('हेल्थ');
   expect(container.querySelector('#health')).toHaveTextContent('हेल्थ खबर');
   expect(container.querySelector('#sanskriti')).toHaveTextContent('संस्कृति खबर');
+  const tourism = container.querySelector('#paryatan');
+  expect(tourism).toHaveTextContent('पर्यटन');
+  expect(screen.getByTestId('home-mandir')).toHaveTextContent('मंदिर');
+  expect(screen.getByTestId('home-mandir')).toHaveTextContent('पाताल भुवनेश्वर मंदिर');
+  expect(screen.getByTestId('home-paryatan-sthal')).toHaveTextContent('अन्य पर्यटन स्थल');
   expect(container.querySelector('#pithoragarh')).toHaveTextContent('पिथौरागढ़ की खबरें');
   expect(container.querySelector('[data-testid="hero-main"]')).toBeNull();
   expect(container.querySelector('#national')).toBeNull();
 });
 
 test('homepage sections can be switched off from settings', async () => {
-  mockFetch({ '/api/bootstrap': { ...BOOT, settings: { ...BOOT.settings, showHealth: false, showSanskriti: false, showVideos: false } } });
+  mockFetch({ '/api/bootstrap': { ...BOOT, settings: { ...BOOT.settings, showHealth: false, showSanskriti: false, showVideos: false, showParyatan: false } } });
   const { container } = renderAt('/');
   await screen.findByTestId('latest-published');
   expect(container.querySelector('#health')).toBeNull();
   expect(container.querySelector('#sanskriti')).toBeNull();
   expect(container.querySelector('#videos')).toBeNull();
+  expect(container.querySelector('#paryatan')).toBeNull();
   expect(container.querySelector('#uttarakhand')).not.toBeNull();
 });
 
@@ -115,7 +122,8 @@ test('footer: important links, contact, copyright, registration and credit link'
   expect(screen.getByTestId('footer-copyright')).toHaveTextContent(`© ${new Date().getFullYear()} Soar Samachar. All Rights Reserved.`);
   expect(screen.getByTestId('footer-registration')).toHaveTextContent('Registration number :- UDYAM-UK-09-0009037');
   expect(screen.getByTestId('footer-credit')).toHaveAttribute('href', 'https://linktr.ee/hackerfromhills');
-  expect(footer).toHaveTextContent('Made with ❤️ by Team HackerFromHills');
+  expect(footer).toHaveTextContent('Crafted by Team HackerFromHills');
+  expect(footer.textContent).not.toMatch(/❤|Made with/);
   // removed: sections column, Soar Special column, district chips
   expect(footer).not.toHaveTextContent('Sections');
   expect(footer.querySelector('.footer-districts')).toBeNull();
@@ -191,6 +199,20 @@ test('policy text can be replaced from admin settings', async () => {
   const page = await screen.findByTestId('page-privacy');
   expect(await within(page).findByText('Our promise')).toBeInTheDocument();
   expect(page).toHaveTextContent('We keep it simple.');
+});
+
+test('पर्यटन menu and page: temples and other tourist places', async () => {
+  const fetchMock = mockFetch({ '/api/articles': { items: [], total: 0 } });
+  const { container } = renderAt('/paryatan');
+  expect(await screen.findByText('Tourism', { selector: 'h1 span' })).toBeInTheDocument();
+  const chips = screen.getByTestId('tourism-chips');
+  expect([...chips.querySelectorAll('a')].map((a) => a.getAttribute('href'))).toEqual(['/paryatan', '/category/mandir', '/category/paryatan-sthal']);
+  await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u).includes('category=paryatan'))).toBe(true));
+  const menu = container.querySelector('.nav-links');
+  expect(menu).toHaveTextContent('Tourism');
+  expect(menu.querySelector('a[href="/paryatan"]')).not.toBeNull();
+  fireEvent.click(chips.querySelector('a[href="/category/mandir"]'));
+  expect(await screen.findByText('Temples', { selector: 'h1 span' })).toBeInTheDocument();
 });
 
 test('/health and /sanskriti category pages exist', async () => {

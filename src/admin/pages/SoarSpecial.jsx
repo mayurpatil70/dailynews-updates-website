@@ -15,15 +15,19 @@ export const ShowsAdmin = () => {
       resource="shows"
       title="Soar Special – Shows"
       icon="bi-collection-play-fill"
-      description="The four programmes: The Social Desk, Wardat, Siyasatnama and Dewal. Edit names, descriptions and cover images."
-      canCreate={false}
-      canDelete={false}
+      description="Soar Special programmes. Add a new show, edit names, descriptions and cover images, or delete a show (delete its episodes first)."
+      createLabel="Add show"
       onChanged={refresh}
-      itemName={(r) => r.name_en}
-      toPayload={(f) => ({
-        name_hi: f.name_hi, name_en: f.name_en, tagline_hi: f.tagline_hi, tagline_en: f.tagline_en, description_hi: f.description_hi,
-        description_en: f.description_en, image_url: f.image_url, youtube_playlist_url: f.youtube_playlist_url, sort_order: f.sort_order,
-      })}
+      itemName={(r) => r.name_en || r.name_hi || r.slug}
+      defaults={() => ({ name_hi: '', name_en: '', tagline_hi: '', tagline_en: '', description_hi: '', description_en: '', image_url: '', youtube_playlist_url: '', sort_order: 0, slug: '' })}
+      toPayload={(f) => {
+        const p = {
+          name_hi: f.name_hi, name_en: f.name_en, tagline_hi: f.tagline_hi, tagline_en: f.tagline_en, description_hi: f.description_hi,
+          description_en: f.description_en, image_url: f.image_url, youtube_playlist_url: f.youtube_playlist_url, sort_order: f.sort_order === '' ? 0 : f.sort_order,
+        };
+        if (!f.created_at && f.slug) p.slug = f.slug; // page address can only be chosen when the show is created
+        return p;
+      }}
       fields={[
         { key: 'name_hi', label: 'Show name – Hindi', width: 'col-md-6', required: true },
         { key: 'name_en', label: 'Show name – English', width: 'col-md-6', required: true },
@@ -32,7 +36,8 @@ export const ShowsAdmin = () => {
         { key: 'description_hi', label: 'Description – Hindi', type: 'textarea', width: 'col-md-6' },
         { key: 'description_en', label: 'Description – English', type: 'textarea', width: 'col-md-6' },
         { key: 'image_url', label: 'Cover image', type: 'image', width: 'col-md-6' },
-        { key: 'youtube_playlist_url', label: 'YouTube playlist link (optional)', width: 'col-md-6', placeholder: 'https://www.youtube.com/playlist?list=…' },
+        { key: 'youtube_playlist_url', label: 'YouTube playlist link (optional)', type: 'url', width: 'col-md-6', placeholder: 'https://www.youtube.com/playlist?list=…', validate: (v) => (v && !/^https:\/\/(www\.|m\.)?youtube\.com\//i.test(v) ? 'Use a https://www.youtube.com/… link' : '') },
+        { key: 'slug', label: 'Page address (optional, new shows only)', width: 'col-md-3', placeholder: 'auto from English name', showIf: (f) => !f.created_at, help: 'Letters, numbers and dashes. Example: pahad-ki-baat' },
         { key: 'sort_order', label: 'Order', type: 'number', width: 'col-md-3' },
       ]}
       columns={[

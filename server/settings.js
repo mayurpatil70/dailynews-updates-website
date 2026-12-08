@@ -56,6 +56,7 @@ const DEFAULT_SETTINGS = {
   showSoarSpecial: true,
   showHealth: true,
   showAapkiKalam: true,
+  showParyatan: true,
   showSanskriti: true,
   showSocial: true,
   showVideos: true,
@@ -63,6 +64,9 @@ const DEFAULT_SETTINGS = {
   adPopupEnabled: true,
   adPopupSeconds: '5',
   adPhone: '+91 93899 25581',
+  adWhatsapp: '', // WhatsApp number for advertising enquiries (empty = same as adPhone)
+  topSliderSeconds: '3', // top advertisement slider: seconds per slide
+  topSliderMax: '3', // top advertisement slider: number of slides
   adContactHi: 'अपने क्षेत्र की खबरें तथा उचित दरों में विज्ञापन ( प्रचार ) हेतु सम्पर्क करें',
   adContactEn: 'For news from your area and advertising (promotion) at reasonable rates, contact',
   donorForm: DEFAULT_DONOR_FORM,
@@ -71,6 +75,16 @@ const DEFAULT_SETTINGS = {
 const LONG_TEXT_KEYS = new Set(['privacyHi', 'privacyEn', 'termsHi', 'termsEn', 'disclaimerHi', 'disclaimerEn', 'advertiseHi', 'advertiseEn']);
 
 const PRIVATE_KEYS = new Set(['admin_credentials', 'schema_version']);
+
+/** Settings that are links: only https:// (or a site path like /logo.png) is accepted, never javascript: or //host. */
+const URL_KEYS = new Set(['logoUrl', 'ogImageUrl', 'siteUrl', 'facebookUrl', 'youtubeUrl', 'instagramUrl', 'twitterUrl', 'whatsappUrl']);
+const safeLink = (v, { pathOk = true } = {}) => {
+  const s = String(v ?? '').trim();
+  if (!s) return '';
+  if (/^https:\/\/[^\s"'<>]+$/i.test(s)) return s.slice(0, 500);
+  if (pathOk && /^\/(?![/\\])[^\s"'<>]*$/.test(s)) return s.slice(0, 500);
+  return null;
+};
 
 function sanitizeSettings(input) {
   const out = {};
@@ -81,6 +95,17 @@ function sanitizeSettings(input) {
     else if (typeof def === 'boolean') out[key] = !!value;
     else if (key === 'fixedQuoteId') out[key] = value === null || value === '' ? null : Number(value) || null;
     else if (key === 'adPopupSeconds') out[key] = String(Math.min(30, Math.max(1, parseInt(value, 10) || 5)));
+    else if (key === 'topSliderSeconds') out[key] = String(Math.min(30, Math.max(2, parseInt(value, 10) || 3)));
+    else if (key === 'topSliderMax') out[key] = String(Math.min(10, Math.max(1, parseInt(value, 10) || 3)));
+    else if (URL_KEYS.has(key)) {
+      const link = safeLink(value, { pathOk: key !== 'siteUrl' });
+      if (link === null) {
+        const err = new Error(`${key} must be a full https:// link${key === 'siteUrl' ? '' : ' (or a site path like /logo.png)'}`);
+        err.field = key;
+        throw err;
+      }
+      out[key] = key === 'siteUrl' ? link.replace(/\/+$/, '') : link;
+    }
     else if (key === 'quoteMode') out[key] = value === 'fixed' ? 'fixed' : 'auto';
     else if (key === 'gaMeasurementId') out[key] = /^G-[A-Z0-9]{4,20}$/i.test(String(value || '').trim()) ? String(value).trim().toUpperCase() : '';
     else if (key === 'googleSiteVerification' || key === 'bingSiteVerification') out[key] = String(value || '').trim().replace(/[^\w.-]/g, '').slice(0, 120);
@@ -90,4 +115,4 @@ function sanitizeSettings(input) {
   return out;
 }
 
-module.exports = { DEFAULT_SETTINGS, PRIVATE_KEYS, sanitizeSettings };
+module.exports = { DEFAULT_SETTINGS, PRIVATE_KEYS, sanitizeSettings, safeLink };

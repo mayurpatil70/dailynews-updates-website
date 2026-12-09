@@ -8,7 +8,7 @@ import { formatDate } from '../utils/format';
 import NewsCard from '../components/NewsCard';
 import AdBanner from '../components/ads/AdBanner';
 import SectionHeader from '../components/SectionHeader';
-import { EmptyState, ErrorState, Loader, NotFound } from '../components/common/States';
+import { EmptyState, ErrorState, NotFound, SkeletonCards } from '../components/common/States';
 
 const PAGE = 12;
 
@@ -147,7 +147,7 @@ const ListingPage = ({ mode }) => {
           <div key={a.id} className="col-sm-6 col-lg-4"><NewsCard article={a} /></div>
         ))}
       </div>
-      {state.loading && <Loader />}
+      {state.loading && <div className={state.items.length ? 'mt-4' : ''}><SkeletonCards count={state.items.length ? 3 : 6} cols="col-sm-6 col-lg-4" /></div>}
       {!state.loading && state.items.length < state.total && (
         <div className="text-center mt-4">
           <button type="button" className="btn btn-outline-danger px-4" onClick={() => load(state.items.length)}>{t('loadMore')}</button>

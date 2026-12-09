@@ -17,6 +17,10 @@
       "destination": "/api"
     },
     {
+      "source": "/.well-known/ard.json",
+      "destination": "/api"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api"
     },

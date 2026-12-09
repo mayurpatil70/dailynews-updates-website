@@ -11,7 +11,7 @@ import ShowCard from '../components/ShowCard';
 import SectionHeader from '../components/SectionHeader';
 import ShareButtons from '../components/ShareButtons';
 import SafeImage from '../components/common/SafeImage';
-import { EmptyState, ErrorState, Loader, NotFound } from '../components/common/States';
+import { EmptyState, ErrorState, NotFound, SkeletonCards, PageSkeleton } from '../components/common/States';
 
 const Crumbs = ({ items }) => {
   const { t } = useLanguage();
@@ -37,7 +37,7 @@ export const SoarSpecialPage = () => {
       <Crumbs items={[{ label: t('soarSpecialTitle') }]} />
       <SectionHeader title={t('soarSpecialTitle')} icon="bi-camera-reels-fill" as="h1" />
       <p className="text-muted">{t('soarSpecialSub')}</p>
-      {loading && <Loader />}
+      {loading && <SkeletonCards count={4} cols="col-6 col-md-3" />}
       {error && <ErrorState onRetry={reload} />}
       {data && (
         <>
@@ -69,7 +69,7 @@ export const ShowPage = () => {
   const { data, loading, error, reload } = useApi(`/api/shows/${slug}`);
   const show = data && data.show;
   useSeo({ title: show ? pick(show, 'name', language) : t('soarSpecialTitle'), description: show ? pick(show, 'description', language) : '', image: show && show.image_url });
-  if (loading) return <div className="container-xl py-5"><Loader /></div>;
+  if (loading) return <div className="container-xl py-4"><PageSkeleton count={4} /></div>;
   if (error && error.status === 404) return <NotFound />;
   if (error) return <div className="container-xl py-5"><ErrorState onRetry={reload} /></div>;
   const meta = SHOW_META[slug] || {};
@@ -115,7 +115,7 @@ export const EpisodePage = () => {
     image: ep && (ep.thumbnail_url || `https://i.ytimg.com/vi/${ep.youtube_id}/hqdefault.jpg`),
     type: 'video.episode',
   });
-  if (loading) return <div className="container-xl py-5"><Loader /></div>;
+  if (loading) return <div className="container-xl py-4"><PageSkeleton count={4} /></div>;
   if (error && error.status === 404) return <NotFound />;
   if (error) return <div className="container-xl py-5"><ErrorState onRetry={reload} /></div>;
   const show = data.show;

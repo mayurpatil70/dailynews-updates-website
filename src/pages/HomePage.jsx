@@ -19,7 +19,7 @@ import VideoCard from '../components/VideoCard';
 import EpisodeCard from '../components/EpisodeCard';
 import ShowCard from '../components/ShowCard';
 import BloodDonorHighlight from '../components/blood/BloodDonorHighlight';
-import { EmptyState, ErrorState, Loader } from '../components/common/States';
+import { EmptyState, ErrorState, SkeletonCards } from '../components/common/States';
 
 /** Lead story card + compact list. */
 const LeadBlock = ({ items }) => {
@@ -88,7 +88,7 @@ const HomePage = () => {
 
       <div className="my-3"><TopAdSlider /></div>
 
-      {loading && <Loader />}
+      {loading && !data && <div className="page-skeleton my-4"><SkeletonCards count={6} /></div>}
       {error && <ErrorState onRetry={reload} />}
 
       {data && (

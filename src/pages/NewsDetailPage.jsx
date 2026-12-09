@@ -12,7 +12,7 @@ import SectionHeader from '../components/SectionHeader';
 import ShareButtons from '../components/ShareButtons';
 import WeatherWidget from '../components/WeatherWidget';
 import AdBanner from '../components/ads/AdBanner';
-import { ErrorState, Loader, NotFound } from '../components/common/States';
+import { ErrorState, NotFound, PageSkeleton } from '../components/common/States';
 
 const NewsDetailPage = () => {
   const { slug } = useParams();
@@ -63,7 +63,7 @@ const NewsDetailPage = () => {
     jsonLd,
   });
 
-  if (loading) return <div className="container-xl py-5"><Loader /></div>;
+  if (loading) return <div className="container-xl py-4"><PageSkeleton count={3} /></div>;
   if (error && error.status === 404) return <NotFound />;
   if (error) return <div className="container-xl py-5"><ErrorState onRetry={reload} /></div>;
   if (!article) return null;

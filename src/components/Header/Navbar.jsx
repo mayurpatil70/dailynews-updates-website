@@ -6,6 +6,7 @@ import { useSite } from '../../context/SiteContext';
 import { UTTARAKHAND_DISTRICTS, SHOW_META } from '../../data/constants';
 import { pick } from '../../utils/format';
 import LanguageToggle from '../LanguageToggle';
+import { smallLogo } from '../../utils/image';
 
 const Dropdown = ({ id, label, to, open, setOpen, children }) => {
   const ref = useRef(null);
@@ -75,8 +76,8 @@ const Navbar = () => {
   return (
     <nav className="site-navbar sticky-top" aria-label="Main">
       <div className="container-xl d-flex align-items-center">
-        <Link to="/" className="brand" aria-label={settings.siteNameEn}>
-          <img src={settings.logoUrl || '/logo.png'} alt={`${settings.siteNameEn} logo`} className="brand-logo" width="48" height="48" />
+        <Link to="/" className="brand">
+          <img src={smallLogo(settings.logoUrl)} alt="" className="brand-logo" width="48" height="48" />
           <span className="brand-text">
             <span className="brand-name">{siteName}</span>
             <span className="brand-tagline">{tagline}</span>

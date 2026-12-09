@@ -692,6 +692,114 @@ fs.writeFileSync(txtPath, 'hello');
   await page.waitForTimeout(300);
   ok('Deleted item gone after reload', !(await page.content()).includes('Me at the zoo'));
 
+  // ---------------- UAT: every admin "Save" shows on the website instantly (no reload) ----------------
+  const live = await ctx.newPage();
+  live.on('pageerror', (e) => errors.push(`live: ${e.message}`));
+  await live.route(/images\.unsplash\.com|i\.ytimg\.com|fonts\.g|open-meteo|youtube/, (r) => r.abort());
+  await live.addInitScript(() => localStorage.setItem('soar-lang', 'hi')); // check the Hindi (default) view
+  await live.goto(BASE + '/');
+  await live.waitForSelector('#pithoragarh');
+  await live.evaluate(() => { window.__sameDocument = true; });
+  const stillSameDocument = async () => live.evaluate(() => window.__sameDocument === true);
+  const liveWait = async (fn, arg) => {
+    const t0 = Date.now();
+    try {
+      await live.waitForFunction(fn, arg, { timeout: 6000 });
+      return Date.now() - t0;
+    } catch (e) {
+      return -1;
+    }
+  };
+  const tickerText = () => (document.querySelector('.topbar-ticker') || { textContent: '' }).textContent;
+
+  // 1) Settings: site name, a renamed menu item + section title, and a homepage section switched off
+  await page.click('a[href="/admin/settings"]');
+  await page.waitForSelector('[data-testid="labels-editor"]');
+  ok('Settings has a "Menu & section titles" editor', (await page.$$('[data-testid^="label-"]')).length >= 40);
+  await page.fill('#f-siteNameHi', 'सोर समाचार लाइव');
+  await page.fill('[data-testid="label-nav_home-hi"]', 'मुखपृष्ठ');
+  await page.fill('[data-testid="label-latestPublished-hi"]', 'अभी अभी प्रकाशित');
+  await page.uncheck('#f-showQuote');
+  await clearToasts();
+  await page.click('[data-testid="settings-save"]');
+  ok('UAT: settings save', (await toast()).includes('saved'));
+  let ms = await liveWait(() => (document.querySelector('.brand-name') || {}).textContent === 'सोर समाचार लाइव');
+  ok('UAT: new site name appears on the open website without reload', ms >= 0, `${ms} ms`);
+  ms = await liveWait(() => [...document.querySelectorAll('.nav-item-link')].some((a) => a.textContent.trim() === 'मुखपृष्ठ'));
+  ok('UAT: renamed menu item appears instantly', ms >= 0, `${ms} ms`);
+  ms = await liveWait(() => (document.querySelector('[data-testid="latest-published"] .latest-title') || {}).textContent === 'अभी अभी प्रकाशित');
+  ok('UAT: renamed section title appears instantly', ms >= 0, `${ms} ms`);
+  ms = await liveWait(() => !document.querySelector('[data-testid="quote-widget"]'));
+  ok('UAT: switched-off homepage section disappears instantly', ms >= 0, `${ms} ms`);
+
+  // 2) Article edit: the story card on the open homepage changes
+  await page.click('a[href="/admin/articles"]');
+  await page.locator('tr', { hasText: 'New bridge opened in Bageshwar' }).locator('button[title=Edit]').click();
+  await page.waitForSelector('#f-content_hi');
+  await page.fill('#f-title_hi', 'बागेश्वर में नया पुल खुला – लाइव');
+  await clearToasts();
+  await page.click('[data-testid="crud-save"]');
+  ok('UAT: article edit saves', (await toast()).includes('saved'));
+  ms = await liveWait(() => document.body.textContent.includes('बागेश्वर में नया पुल खुला – लाइव'));
+  ok('UAT: edited headline appears on the open homepage instantly', ms >= 0, `${ms} ms`);
+
+  // 3) Breaking news add + delete
+  await page.click('a[href="/admin/breaking"]');
+  await page.waitForSelector('[data-testid="admin-breaking"]');
+  await page.click('[data-testid="crud-new"]');
+  await page.fill('#f-text_hi', 'लाइव ब्रेकिंग: यूएटी जाँच');
+  await page.fill('#f-text_en', 'LIVE breaking: UAT check');
+  await page.fill('#f-sort_order', '-5');
+  await clearToasts();
+  await page.click('[data-testid="crud-save"]');
+  ok('UAT: breaking news saves', (await toast()).includes('saved'));
+  ms = await liveWait(`(${tickerText})().includes('लाइव ब्रेकिंग: यूएटी जाँच')`);
+  ok('UAT: new breaking news scrolls on the open website instantly', ms >= 0, `${ms} ms`);
+  page.once('dialog', (d) => d.accept());
+  await clearToasts();
+  await page.locator('tr', { hasText: 'LIVE breaking: UAT check' }).locator('button[title=Delete]').click();
+  ok('UAT: breaking news delete', (await toast()).includes('Deleted'));
+  ms = await liveWait(`!(${tickerText})().includes('लाइव ब्रेकिंग')`);
+  ok('UAT: deleted breaking news disappears instantly', ms >= 0, `${ms} ms`);
+
+  // 4) Advertisements switched off: they leave the open website
+  await page.click('a[href="/admin/settings"]');
+  await page.waitForSelector('[data-testid="labels-editor"]');
+  await page.uncheck('#f-adsEnabled');
+  await clearToasts();
+  await page.click('[data-testid="settings-save"]');
+  ok('UAT: ads switched off', (await toast()).includes('saved'));
+  ms = await liveWait(() => !document.querySelector('[data-testid="top-ad-slider"], [data-testid^="ad-slot-"]'));
+  ok('UAT: advertisements disappear from the open website instantly', ms >= 0, `${ms} ms`);
+
+  ok('UAT: the open website never reloaded (live updates in place)', await stillSameDocument());
+
+  // 5) A brand-new visitor (separate browser) sees the changes straight away too (no stale CDN cache)
+  const visitor = await browser.newContext();
+  const vp = await visitor.newPage();
+  await vp.route(/images\.unsplash\.com|i\.ytimg\.com|fonts\.g|open-meteo|youtube/, (r) => r.abort());
+  await vp.goto(BASE + '/');
+  await vp.waitForSelector('#pithoragarh');
+  ok('UAT: new visitor sees the new site name and headline', (await vp.textContent('.brand-name')) === 'सोर समाचार लाइव' && (await vp.content()).includes('बागेश्वर में नया पुल खुला – लाइव'));
+  await visitor.close();
+
+  // restore
+  await page.fill('#f-siteNameHi', 'सोर समाचार');
+  await page.fill('[data-testid="label-nav_home-hi"]', '');
+  await page.fill('[data-testid="label-latestPublished-hi"]', '');
+  await page.check('#f-showQuote');
+  await page.check('#f-adsEnabled');
+  await clearToasts();
+  await page.click('[data-testid="settings-save"]');
+  ok('UAT: settings restored', (await toast()).includes('saved'));
+  ms = await liveWait(() => (document.querySelector('.brand-name') || {}).textContent === 'सोर समाचार' && !!document.querySelector('[data-testid="quote-widget"]'));
+  ok('UAT: restored settings show instantly as well', ms >= 0, `${ms} ms`);
+  // Smooth scrolling (Lenis) is active on the public site, never in the admin panel
+  await live.waitForFunction(() => document.documentElement.classList.contains('lenis'), null, { timeout: 5000 }).catch(() => {});
+  ok('Lenis smooth scroll runs on the public site', await live.evaluate(() => document.documentElement.classList.contains('lenis')));
+  ok('Lenis is not used in the admin panel', !(await page.evaluate(() => document.documentElement.classList.contains('lenis'))));
+  await live.close();
+
   // Update / Reset Password section
   await page.click('a[href="/admin/password"]');
   await page.waitForSelector('[data-testid="password-status"]');

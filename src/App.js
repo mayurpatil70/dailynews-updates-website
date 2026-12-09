@@ -10,6 +10,7 @@ import AdContactSheet from './components/ads/AdContactSheet';
 import QuotesPage from './pages/QuotesPage';
 import { useCardMotion } from './utils/motion';
 import { usePageTracking } from './utils/analytics';
+import { scrollToTop, useSmoothScroll } from './utils/smoothScroll';
 import TopBar from './components/Header/TopBar';
 import Navbar from './components/Header/Navbar';
 import Footer from './components/Footer/Footer';
@@ -29,12 +30,14 @@ const AdminApp = lazy(() => import('./admin/AdminApp'));
 const ScrollToTop = () => {
   const { pathname } = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
+    scrollToTop();
   }, [pathname]);
   return null;
 };
 
-const PublicLayout = ({ children }) => (
+const PublicLayout = ({ children }) => {
+  useSmoothScroll(true);
+  return (
   <>
     <a href="#main" className="skip-link">Skip to content</a>
     <TopBar />
@@ -45,7 +48,8 @@ const PublicLayout = ({ children }) => (
     <AdInterstitial />
     <AdContactSheet />
   </>
-);
+  );
+};
 
 export const AppRoutes = () => {
   const { pathname } = useLocation();

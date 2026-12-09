@@ -469,3 +469,60 @@ test('public quotes list for the Thought of the Day page', async () => {
   assert.ok(Array.isArray(q) && q.length >= 5);
   assert.ok(q.every((x) => x.text_hi || x.text_en));
 });
+
+test('admin saves show up at once: public JSON is never served stale (no-cache + ETag revalidation)', async () => {
+  const port = server.address().port;
+  const first = await fetch(`http://127.0.0.1:${port}/api/bootstrap`);
+  assert.strictEqual(first.headers.get('cache-control'), 'no-cache', 'no CDN s-maxage / stale-while-revalidate');
+  const etag = first.headers.get('etag');
+  assert.ok(etag && etag.startsWith('W/"'));
+  await first.text();
+  const again = await fetch(`http://127.0.0.1:${port}/api/bootstrap`, { headers: { 'If-None-Match': etag } });
+  assert.strictEqual(again.status, 304, 'unchanged data revalidates cheaply');
+  const saved = await request('PUT', '/api/admin/settings', { siteNameEn: 'Soar Instant' });
+  assert.strictEqual(saved.status, 200);
+  const after = await fetch(`http://127.0.0.1:${port}/api/bootstrap`, { headers: { 'If-None-Match': etag } });
+  assert.strictEqual(after.status, 200, 'changed data is sent again right after the save');
+  assert.strictEqual((await after.json()).settings.siteNameEn, 'Soar Instant');
+  await request('PUT', '/api/admin/settings', { siteNameEn: 'Soar Samachar' });
+  // admin responses stay private
+  assert.strictEqual((await request('GET', '/api/admin/settings')).headers.get('cache-control'), 'no-store');
+});
+
+test('admin can rename menu items and section titles (labels are sanitized)', async () => {
+  const r = await request('PUT', '/api/admin/settings', {
+    labels: {
+      nav_home: { hi: '  मुखपृष्ठ ', en: 'Front Page' },
+      latestPublished: { hi: '', en: 'Just In' },
+      'bad key!': { hi: 'x', en: 'x' },
+      empty: { hi: '', en: '' },
+      long: { hi: 'क'.repeat(500), en: '' },
+      notObject: 'text',
+    },
+  });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.body));
+  const labels = (await request('GET', '/api/bootstrap', null, false)).body.settings.labels;
+  assert.deepStrictEqual(labels.nav_home, { hi: 'मुखपृष्ठ', en: 'Front Page' });
+  assert.deepStrictEqual(labels.latestPublished, { hi: '', en: 'Just In' });
+  assert.strictEqual(labels.long.hi.length, 160);
+  assert.ok(!('bad key!' in labels) && !('empty' in labels) && !('notObject' in labels));
+  await request('PUT', '/api/admin/settings', { labels: {} });
+  assert.deepStrictEqual((await request('GET', '/api/bootstrap', null, false)).body.settings.labels, {});
+});
+
+test('/.well-known/ard.json is a valid Agent Resource Discovery manifest', async () => {
+  const res = await fetch(`http://127.0.0.1:${server.address().port}/.well-known/ard.json`);
+  assert.strictEqual(res.status, 200);
+  assert.match(res.headers.get('content-type'), /application\/json/);
+  const ard = await res.json();
+  assert.ok(Array.isArray(ard.entries) && ard.entries.length >= 2);
+  for (const e of ard.entries) {
+    assert.match(e.identifier, /^urn:air:[a-zA-Z0-9.-]+:[^:]+(:[^:]+)?$/);
+    assert.ok(e.displayName && e.type && /^[a-z]+\/[a-z0-9.+-]+$/.test(e.type));
+    assert.ok(/^https?:\/\//.test(e.url) && !('data' in e), 'absolute url, exactly one of url/data');
+    assert.ok(e.representativeQueries.length >= 2 && e.representativeQueries.length <= 5);
+    assert.ok(!Number.isNaN(Date.parse(e.updatedAt)));
+  }
+  const head = await fetch(`http://127.0.0.1:${server.address().port}/.well-known/ard.json`, { method: 'HEAD' });
+  assert.strictEqual(head.status, 200);
+});

@@ -11,11 +11,11 @@ export const breakingHref = (item) => {
   return null;
 };
 
-export const BreakingLink = ({ item, className, children }) => {
+export const BreakingLink = ({ item, className, children, tabIndex }) => {
   const href = breakingHref(item);
   if (!href) return <span className={className}>{children}</span>;
-  if (href.internal) return <Link to={href.to} className={className}>{children}</Link>;
-  return <a href={href.to} target="_blank" rel="noopener noreferrer" className={className}>{children}</a>;
+  if (href.internal) return <Link to={href.to} className={className} tabIndex={tabIndex}>{children}</Link>;
+  return <a href={href.to} target="_blank" rel="noopener noreferrer" className={className} tabIndex={tabIndex}>{children}</a>;
 };
 
 /** Dark strip at the very top: date, scrolling Breaking News, social links and search. */
@@ -62,7 +62,7 @@ const TopBar = () => {
                 {[0, 1].map((copy) =>
                   items.map((item, idx) => (
                     <span key={`${copy}-${item.id}-${idx}`} className="topbar-ticker-item" aria-hidden={copy === 1}>
-                      <BreakingLink item={item} className="topbar-ticker-link">{pick(item, 'text', language)}</BreakingLink>
+                      <BreakingLink item={item} className="topbar-ticker-link" tabIndex={copy === 1 ? -1 : undefined}>{pick(item, 'text', language)}</BreakingLink>
                       <span className="topbar-ticker-dot">•</span>
                     </span>
                   ))

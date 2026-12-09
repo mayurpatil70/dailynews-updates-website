@@ -45,14 +45,25 @@ export function useCardMotion() {
       }
     };
 
-    const prepare = (root) => {
+    const prepare = (roots) => {
       const found = [];
-      if (root.matches && root.matches(CARD_SELECTOR)) found.push(root);
-      if (root.querySelectorAll) root.querySelectorAll(CARD_SELECTOR).forEach((el) => found.push(el));
+      roots.forEach((root) => {
+        if (root.matches && root.matches(CARD_SELECTOR)) found.push(root);
+        if (root.querySelectorAll) root.querySelectorAll(CARD_SELECTOR).forEach((el) => found.push(el));
+      });
       let i = 0;
-      found.forEach((el) => {
-        if (el.dataset.anim) return;
+      const vh = window.innerHeight || 800;
+      const fresh = found.filter((el) => !el.dataset.anim);
+      // Read every position first, then write classes (one layout pass instead of one per card).
+      const tops = fresh.map((el) => el.getBoundingClientRect().top);
+      fresh.forEach((el, k) => {
         el.dataset.anim = '1';
+        // Cards already on screen when they render are shown at once (never hidden waiting for an animation):
+        // that keeps the first paint fast and avoids an "empty page, then cards" flash.
+        if (tops[k] < vh && tops[k] > -vh) {
+          el.classList.add('anim-card', 'anim-in');
+          return;
+        }
         el.classList.add('anim-card', 'anim-wait');
         el.style.setProperty('--anim-delay', `${Math.min(i, 7) * 70}ms`);
         el.addEventListener('animationend', onEnd);
@@ -61,9 +72,11 @@ export function useCardMotion() {
       });
     };
 
-    prepare(document.body);
+    prepare([document.body]);
     const mo = new MutationObserver((muts) => {
-      muts.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && prepare(n)));
+      const added = [];
+      muts.forEach((m) => m.addedNodes.forEach((n) => n.nodeType === 1 && added.push(n)));
+      if (added.length) prepare(added);
     });
     mo.observe(document.body, { childList: true, subtree: true });
 

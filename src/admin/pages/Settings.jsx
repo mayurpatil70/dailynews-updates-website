@@ -5,6 +5,7 @@ import { Field, validateFields } from '../fields';
 import { DEFAULT_PAGES } from '../../pages/StaticPages';
 import { useSite } from '../../context/SiteContext';
 import { allDistrictOptions } from './options';
+import LabelsEditor from './LabelsEditor';
 
 const phoneCheck = (v) => (v && !/^\+?[\d\s-]{10,16}$/.test(String(v).trim()) ? 'Enter a valid phone number, e.g. +91 93899 25581' : '');
 const PAGE_HELP = 'Leave empty to use the built-in text. Blank line = new paragraph · "## " at the start of a line = heading · "- " = list item.';
@@ -169,14 +170,15 @@ const SettingsAdmin = () => {
       <div className="admin-page-head">
         <div>
           <h1 className="admin-title"><i className="bi bi-gear-fill me-2"></i>Site Settings</h1>
-          <p className="text-muted small mb-0">Logo, share cover image, names, social links, contact details, homepage sections, footer, policy pages, SEO and analytics.</p>
+          <p className="text-muted small mb-0">Logo, share cover image, names, social links, contact details, homepage sections, menu & section titles, footer, policy pages, SEO and analytics.</p>
         </div>
         <button type="submit" className="btn btn-danger" disabled={saving} data-testid="settings-save">
           {saving ? 'Saving…' : <><i className="bi bi-check2-circle me-1"></i>Save all settings</>}
         </button>
       </div>
       {GROUPS.map((g) => (
-        <section key={g.title} className="admin-card mb-3">
+        <React.Fragment key={g.title}>
+        <section className="admin-card mb-3">
           <h2 className="admin-card-title"><i className={`bi ${g.icon} me-2`}></i>{g.title}</h2>
           <div className="row g-3">
             {g.fields.map((f) => (
@@ -192,6 +194,8 @@ const SettingsAdmin = () => {
             </div>
           )}
         </section>
+        {g.title.startsWith('Homepage sections') && <LabelsEditor value={form.labels} onChange={(v) => setField('labels', v)} />}
+        </React.Fragment>
       ))}
       <div className="text-end">
         <button type="submit" className="btn btn-danger" disabled={saving}>{saving ? 'Saving…' : 'Save all settings'}</button>

@@ -12,7 +12,7 @@ import AdBanner from './AdBanner';
  * Falls back to the normal header banner slot when no slider ads are live.
  */
 const TopAdSlider = () => {
-  const { sliderAds, openContact } = useAds();
+  const { sliderAds, openContact, loaded } = useAds();
   const { settings } = useSite();
   const { language, t } = useLanguage();
   const max = Math.max(1, parseInt(settings.topSliderMax, 10) || 3);
@@ -37,6 +37,8 @@ const TopAdSlider = () => {
   }, [i, n]);
 
   if (settings.adsEnabled === false) return null;
+  // Keep the slider's 3:1 box while ads are still loading so the page below doesn't jump when it appears.
+  if (!n && !loaded) return <div className="top-ad-slider top-ad-skeleton skeleton" aria-hidden="true" data-testid="top-ad-skeleton" />;
   if (!n) return <AdBanner slot="home-header" />;
 
   const onTouchStart = (e) => {
@@ -82,7 +84,7 @@ const TopAdSlider = () => {
               data-testid="top-ad-slide"
             >
               <button type="button" className="top-ad-media" onClick={() => !swiped.current && openContact(ad)} tabIndex={j === i % n ? 0 : -1} aria-label={`${title} – ${t('adContact')}`}>
-                <img src={ad.image_url} alt={title} loading={j === 0 ? 'eager' : 'lazy'} />
+                <img src={ad.image_url} alt={title} loading={j === 0 ? 'eager' : 'lazy'} fetchpriority={j === 0 ? 'high' : 'low'} decoding={j === 0 ? 'sync' : 'async'} width="1200" height="400" />
               </button>
               {hasSite ? (
                 <a href={adHref(ad)} target="_blank" rel="noopener noreferrer sponsored" className="top-ad-visit" tabIndex={j === i % n ? 0 : -1} data-testid="top-ad-visit">
@@ -104,7 +106,7 @@ const TopAdSlider = () => {
           <button type="button" className="top-ad-arrow next" onClick={() => go(i + 1)} aria-label={t('adNext')} data-testid="top-ad-next"><i className="bi bi-chevron-right"></i></button>
           <div className="top-ad-dots">
             {slides.map((ad, j) => (
-              <button key={ad.id} type="button" className={j === i % n ? 'on' : ''} onClick={() => go(j)} aria-label={t('adGoTo', { n: j + 1 })} aria-current={j === i % n}></button>
+              <button key={ad.id} type="button" className={j === i % n ? 'on' : ''} onClick={() => go(j)} aria-label={t('adGoTo', { n: j + 1 })} aria-current={j === i % n}><span></span></button>
             ))}
           </div>
         </>

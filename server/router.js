@@ -1,4 +1,5 @@
 // Single request handler for every /api/* route. Works as a Vercel function and under Express.
+const crypto = require('crypto');
 const { getDb } = require('./db');
 const { ensureSchema } = require('./schema');
 const auth = require('./auth');
@@ -779,6 +780,7 @@ route('GET', '/api/og', async ({ db, query, req }) => {
 route('GET', '/api/robots', async ({ db, req }) => seo.robots(await loadSettings(db), req));
 route('GET', '/api/news-sitemap', async ({ db, req }) => seo.newsSitemap(db, await loadSettings(db), req));
 route('GET', '/api/llms', async ({ db, req }) => seo.llmsTxt(db, await loadSettings(db), req));
+route('GET', '/api/ard', async ({ db, req }) => seo.ardJson(db, await loadSettings(db), req));
 
 // Contact / advertise-with-us form → admin "Messages" (validated + spam protected)
 route('POST', '/api/contact', async ({ db, body, req }) => {
@@ -1085,7 +1087,7 @@ async function handler(req, res) {
   const rawUrl = req.originalUrl || req.url || '/';
   const url = new URL(rawUrl, 'http://localhost');
   let pathname = url.pathname.replace(/\/+$/, '') || '/';
-  const ALIASES = { '/sitemap.xml': '/api/sitemap', '/news-sitemap.xml': '/api/news-sitemap', '/robots.txt': '/api/robots', '/llms.txt': '/api/llms' };
+  const ALIASES = { '/sitemap.xml': '/api/sitemap', '/news-sitemap.xml': '/api/news-sitemap', '/robots.txt': '/api/robots', '/llms.txt': '/api/llms', '/.well-known/ard.json': '/api/ard' };
   if (ALIASES[pathname]) pathname = ALIASES[pathname];
   // Bot pre-render rewrite (vercel.json): the function may see either the original page URL or /api?og=<path>.
   if (pathname === '/api' && url.searchParams.has('og')) {
@@ -1122,7 +1124,15 @@ async function handler(req, res) {
     if (result && result.__raw !== undefined) return send(res, result.status || 200, result.__raw, result.headers);
     const headers = { 'Cache-Control': 'no-store' };
     if (method === 'GET' && !match.admin && pathname !== '/api/health') {
-      headers['Cache-Control'] = 'public, max-age=0, s-maxage=30, stale-while-revalidate=60';
+      // Revalidate on every request (cheap 304s via ETag) so an admin's "Save" shows on the site immediately.
+      // The browser still renders instantly from its own cache (src/api/cache.js) while this refreshes.
+      headers['Cache-Control'] = 'no-cache';
+      const json = JSON.stringify(result);
+      const etag = `W/"${crypto.createHash('sha1').update(json).digest('base64url')}"`;
+      headers.ETag = etag;
+      headers['Content-Type'] = 'application/json; charset=utf-8';
+      if ((req.headers['if-none-match'] || '') === etag) return send(res, 304, '', headers);
+      return send(res, match.status || 200, json, headers);
     }
     return send(res, match.status || 200, result, headers);
   } catch (err) {

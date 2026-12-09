@@ -1,6 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
-const LanguageContext = createContext(null);
+export const LanguageContext = createContext(null);
 
 export const LANG_STORAGE_KEY = 'soar-lang';
 export const DEFAULT_LANGUAGE = 'hi';
@@ -482,16 +482,29 @@ export const LanguageProvider = ({ children }) => {
   const setLanguage = useCallback((lang) => setLanguageState(lang === 'hi' ? 'hi' : 'en'), []);
   const toggleLanguage = useCallback(() => setLanguageState((p) => (p === 'hi' ? 'en' : 'hi')), []);
 
+  // Menu / section titles the admin renamed (Admin → Site Settings → Menu & section titles); set by SiteProvider.
+  const [overrides, setOverrides] = useState({});
+  const setLabelOverrides = useCallback((labels) => {
+    setOverrides((prev) => {
+      const next = labels && typeof labels === 'object' ? labels : {};
+      return JSON.stringify(prev) === JSON.stringify(next) ? prev : next;
+    });
+  }, []);
+
   const t = useCallback(
     (key, vars) => {
-      let s = (translations[language] && translations[language][key]) || translations.en[key] || key;
+      const o = overrides[key];
+      let s = (o && (o[language] || o.hi || o.en)) || (translations[language] && translations[language][key]) || translations.en[key] || key;
       if (vars) Object.entries(vars).forEach(([k, v]) => (s = s.replace(`{${k}}`, v)));
       return s;
     },
-    [language]
+    [language, overrides]
   );
 
-  const value = useMemo(() => ({ language, setLanguage, toggleLanguage, t }), [language, setLanguage, toggleLanguage, t]);
+  const value = useMemo(
+    () => ({ language, setLanguage, toggleLanguage, t, setLabelOverrides }),
+    [language, setLanguage, toggleLanguage, t, setLabelOverrides]
+  );
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 };
 

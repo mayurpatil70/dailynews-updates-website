@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api } from '../api/client';
+import { fetchPublic, onContentChanged, readCache } from '../api/cache';
+import { LanguageContext } from './LanguageContext';
 
 const SiteContext = createContext(null);
 
@@ -25,27 +26,29 @@ export const FALLBACK_SETTINGS = {
 };
 
 /** Loads site-wide data (settings, breaking news, shows, quote of the day) once per page load. */
+const fromData = (data) => ({
+  settings: { ...FALLBACK_SETTINGS, ...((data && data.settings) || {}) },
+  breaking: (data && data.breaking) || [],
+  shows: (data && data.shows) || [],
+  quote: (data && data.quote) || null,
+});
+
+/**
+ * Loads site-wide data (settings, breaking news, shows, quote of the day). Paints instantly from the last visit's
+ * cache, reuses the request index.html already started, and reloads whenever the admin saves a change.
+ */
 export const SiteProvider = ({ children }) => {
-  const [state, setState] = useState({
-    settings: FALLBACK_SETTINGS,
-    breaking: [],
-    shows: [],
-    quote: null,
-    loading: true,
-    error: null,
+  const [state, setState] = useState(() => {
+    const cached = readCache('/api/bootstrap');
+    return cached
+      ? { ...fromData(cached), loading: false, error: null }
+      : { ...fromData(null), loading: true, error: null };
   });
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api('/api/bootstrap');
-      setState({
-        settings: { ...FALLBACK_SETTINGS, ...(data.settings || {}) },
-        breaking: data.breaking || [],
-        shows: data.shows || [],
-        quote: data.quote || null,
-        loading: false,
-        error: null,
-      });
+      const data = await fetchPublic('/api/bootstrap');
+      setState({ ...fromData(data), loading: false, error: null });
     } catch (error) {
       setState((s) => ({ ...s, loading: false, error }));
     }
@@ -53,7 +56,16 @@ export const SiteProvider = ({ children }) => {
 
   useEffect(() => {
     refresh();
+    return onContentChanged(refresh);
   }, [refresh]);
+
+  // Apply the admin's renamed menu items / section titles everywhere t() is used.
+  const lang = useContext(LanguageContext);
+  const setLabelOverrides = lang && lang.setLabelOverrides;
+  const labels = state.settings.labels;
+  useEffect(() => {
+    if (setLabelOverrides) setLabelOverrides(labels);
+  }, [labels, setLabelOverrides]);
 
   const value = useMemo(() => ({ ...state, refresh }), [state, refresh]);
   return <SiteContext.Provider value={value}>{children}</SiteContext.Provider>;

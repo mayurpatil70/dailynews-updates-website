@@ -25,7 +25,7 @@ The whole site is bilingual (**Hindi default**, switch to English with the EN / 
 - **Soar Special shows** can be added and deleted in admin; a show that still has episodes cannot be deleted.
 - **Clean start:** no demo stories or stock images. Every photo and story comes from the admin. The v4 migration removes the old demo stories from existing databases.
 - **Photos & YouTube inside stories:** use the *Insert photo* and *Insert YouTube video* buttons in the article editor. They add `[photo: …]` and `[youtube: …]` lines between paragraphs.
-- **SEO / GEO / AEO:** per-page titles and descriptions, canonical URL, Open Graph and Twitter cover image, JSON-LD (NewsMediaOrganization, WebSite, NewsArticle, BreadcrumbList, FAQPage, VideoObject). The site also serves `/sitemap.xml`, `/news-sitemap.xml`, `/robots.txt` and `/llms.txt`.
+- **SEO / GEO / AEO:** per-page titles and descriptions, canonical URL, Open Graph and Twitter cover image, JSON-LD (NewsMediaOrganization, WebSite, NewsArticle, BreadcrumbList, FAQPage, VideoObject). The site also serves `/sitemap.xml`, `/news-sitemap.xml`, `/robots.txt`, `/llms.txt` and `/.well-known/ard.json`.
 - **Link previews:** WhatsApp, Facebook, X and AI crawlers get server-rendered pages (`/api/og`) with the story's cover photo, or else `public/og-cover.jpg`. The homepage preview uses the static tags in `public/index.html`; update the domain there if the site moves off `soarsamachar.vercel.app`.
 - **Pages:** About (with FAQ), Contact, Advertise with us, Privacy policy, Terms & conditions and Disclaimer. Page texts can be edited in *Site Settings → Pages*.
 - **Forms:** browser and server validation, a hidden honeypot field, a minimum fill time and per-IP rate limits. Contact and advertise messages arrive in *Admin → Messages*.
@@ -36,6 +36,15 @@ The whole site is bilingual (**Hindi default**, switch to English with the EN / 
   - Links refuse `javascript:` and `//host` (no open redirects).
   - Rate limits can't be bypassed with a fake `X-Forwarded-For` header. When self-hosting behind nginx, set `TRUST_PROXY=1`.
   - Security headers (CSP frame-ancestors, HSTS, nosniff) are sent on every response.
+- **Speed:**
+  - `public/index.html` starts loading site data (`/api/bootstrap`, `/api/home`, `/api/ads`) while the JavaScript bundle downloads. It also preloads the first slider and lead-story images.
+  - The last response of each public API call is kept in the browser (`src/api/cache.js`), so repeat visits show real cards immediately and refresh them in the background.
+  - First visits show skeleton cards instead of a spinner. The slider and Breaking News keep their space while loading, so the page doesn't jump.
+  - Fonts load without blocking the first paint.
+- **Smooth scrolling:** [Lenis](https://github.com/darkroomengineering/lenis) runs on the public site (mouse wheel and trackpad; touch scrolling stays native). It is off in the admin panel, on low-FPS devices and when the reader prefers reduced motion.
+- **Instant updates:** every admin save or delete shows on the website straight away, including tabs that are already open (BroadcastChannel), without a reload. Public API responses use `Cache-Control: no-cache` with ETags, so nothing is served stale.
+- **Menu & section titles:** *Site Settings → Menu & section titles* renames any menu item, homepage section heading, footer heading or button (Hindi and English). Leave a box empty to keep the built-in text.
+- **AI agents:** `/.well-known/ard.json` (Agent Resource Discovery manifest, linked with `<link rel="ard">`) lists the news sitemaps and the public JSON news API.
 - **Low-FPS devices:** slow phones (or below 40 fps while scrolling) switch to `html.low-perf`, which turns off card animations and hover effects.
 
 ## Admin CMS — `/admin`

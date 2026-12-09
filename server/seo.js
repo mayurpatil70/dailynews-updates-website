@@ -388,4 +388,60 @@ ${latest.map((a) => `- [${a.title_hi || a.title_en}](${base}/news/${encodeURICom
   return { __raw: txt, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=900' } };
 }
 
-module.exports = { prerender, robots, sitemap, newsSitemap, llmsTxt, isBot, BOT_UA, baseUrl, CATEGORY_NAMES };
+/**
+ * /.well-known/ard.json — Agent Resource Discovery manifest: tells AI agents where the machine-readable
+ * resources of the site are (news sitemaps and the public JSON news API).
+ */
+async function ardJson(db, settings, req) {
+  const base = baseUrl(settings, req);
+  let host = 'soarsamachar.vercel.app';
+  try {
+    host = new URL(base).hostname || host;
+  } catch (e) {}
+  const urn = (name, kind) => `urn:air:${host}:${name}${kind ? `:${kind}` : ''}`;
+  const latest = await db.query('SELECT MAX(published_at) AS at FROM articles WHERE is_published');
+  const updatedAt = new Date((latest[0] && latest[0].at) || Date.now()).toISOString();
+  const site = `${settings.siteNameEn} (${settings.siteNameHi})`;
+  const manifest = {
+    publisher: { name: site, url: `${base}/` },
+    entries: [
+      {
+        identifier: urn('news-sitemap', 'sitemap'),
+        displayName: `${settings.siteNameEn} – Google News sitemap`,
+        description: 'Stories published in the last 48 hours (Hindi / English) from Pithoragarh, Uttarakhand and India.',
+        type: 'application/xml',
+        url: `${base}/news-sitemap.xml`,
+        tags: ['news', 'hindi', 'uttarakhand', 'pithoragarh'],
+        updatedAt,
+        representativeQueries: ['latest Pithoragarh news', 'Uttarakhand news today in Hindi', 'सोर समाचार ताज़ा खबरें'],
+      },
+      {
+        identifier: urn('sitemap', 'sitemap'),
+        displayName: `${settings.siteNameEn} – full sitemap`,
+        description: 'Every section, district page, show, episode and story of the site.',
+        type: 'application/xml',
+        url: `${base}/sitemap.xml`,
+        tags: ['sitemap', 'news'],
+        updatedAt,
+        representativeQueries: ['Soar Samachar sections', 'Uttarakhand district news pages', 'Soar Special shows and episodes'],
+      },
+      {
+        identifier: urn('articles', 'api'),
+        displayName: `${settings.siteNameEn} – news API (JSON)`,
+        description: 'Public read-only JSON list of published stories. Query: q (search), category, district, page, limit.',
+        type: 'application/json',
+        url: `${base}/api/articles`,
+        tags: ['news', 'api', 'json'],
+        capabilities: ['search', 'list'],
+        updatedAt,
+        representativeQueries: ['search Pithoragarh news', 'Uttarakhand district news JSON', 'health news from Kumaon'],
+      },
+    ],
+  };
+  return {
+    __raw: JSON.stringify(manifest, null, 2),
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=900', 'Access-Control-Allow-Origin': '*' },
+  };
+}
+
+module.exports = { prerender, robots, sitemap, newsSitemap, llmsTxt, ardJson, isBot, BOT_UA, baseUrl, CATEGORY_NAMES };

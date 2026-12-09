@@ -12,6 +12,36 @@ export const Loader = ({ label }) => {
   );
 };
 
+/** Card-shaped placeholders shown while a page's data loads (instead of a spinner). */
+export const SkeletonCards = ({ count = 6, cols = 'col-md-6 col-lg-4' }) => {
+  const { t } = useLanguage();
+  return (
+    <div className="row g-4" role="status" aria-label={t('loading')} data-testid="skeleton-cards">
+      {Array.from({ length: count }, (_, i) => (
+        <div className={cols} key={i} aria-hidden="true">
+          <div className="sk-card">
+            <div className="sk-img skeleton"></div>
+            <div className="sk-body">
+              <div className="sk-line w40 skeleton"></div>
+              <div className="sk-line lg skeleton"></div>
+              <div className="sk-line lg w80 skeleton"></div>
+              <div className="sk-line w60 skeleton"></div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+};
+
+/** Whole-page placeholder: a heading bar and a grid of skeleton cards. */
+export const PageSkeleton = ({ count = 6 }) => (
+  <div className="page-skeleton py-2">
+    <div className="sk-line lg skeleton mb-4" style={{ width: 220, height: 26 }} aria-hidden="true"></div>
+    <SkeletonCards count={count} />
+  </div>
+);
+
 export const ErrorState = ({ onRetry, message }) => {
   const { t } = useLanguage();
   return (

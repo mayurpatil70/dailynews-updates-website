@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useSite } from '../../context/SiteContext';
 import SocialIcons from '../SocialIcons';
+import { smallLogo } from '../../utils/image';
 
 export const CREDIT_URL = 'https://linktr.ee/hackerfromhills';
 
@@ -22,18 +23,18 @@ const Footer = () => {
         <div className="row g-4">
           <div className="col-lg-5">
             <Link to="/" className="d-flex align-items-center gap-3 text-decoration-none mb-3">
-              <img src={settings.logoUrl || '/logo.png'} alt={`${settings.siteNameEn} logo`} className="footer-logo" width="56" height="56" loading="lazy" />
+              <img src={smallLogo(settings.logoUrl)} alt={`${settings.siteNameEn} logo`} className="footer-logo" width="56" height="56" loading="lazy" />
               <div>
                 <div className="footer-brand">{hi ? settings.siteNameHi : settings.siteNameEn}</div>
                 <div className="footer-tagline">{hi ? settings.taglineHi : settings.taglineEn}</div>
               </div>
             </Link>
-            <h6 className="footer-head">{t('followUs')} :-</h6>
+            <h2 className="footer-head">{t('followUs')} :-</h2>
             <SocialIcons className="footer-social" size="lg" />
           </div>
 
           <div className="col-sm-6 col-lg-3">
-            <h6 className="footer-head">{t('importantLinks')}</h6>
+            <h2 className="footer-head">{t('importantLinks')}</h2>
             <ul className="footer-links">
               <li><Link to="/about-us">{t('aboutUs')}</Link></li>
               <li><Link to="/contact-us">{t('contactUs')}</Link></li>
@@ -44,7 +45,7 @@ const Footer = () => {
           </div>
 
           <div className="col-sm-6 col-lg-4">
-            <h6 className="footer-head">{t('contactInfo')}</h6>
+            <h2 className="footer-head">{t('contactInfo')}</h2>
             <address className="footer-contact mb-0">
               {address && <div><i className="bi bi-geo-alt me-2"></i>{address}</div>}
               {settings.contactEmail && <div><i className="bi bi-envelope me-2"></i><a href={`mailto:${settings.contactEmail}`}>{settings.contactEmail}</a></div>}

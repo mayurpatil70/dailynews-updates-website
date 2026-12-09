@@ -49,3 +49,6 @@ export async function compressImage(file, { maxDim = 1600, quality = 0.82 } = {}
   const out = canvas.toDataURL(type, quality);
   return out.length < original.length ? out : original;
 }
+
+/** Logo for small header / footer spots: the built-in logo has a 7 KB 128px WebP copy; a custom upload is used as is. */
+export const smallLogo = (url) => (!url || url === '/logo.png' ? '/logo-128.webp' : url);

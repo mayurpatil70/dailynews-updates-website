@@ -8,6 +8,7 @@ import { useSeo } from '../utils/seo';
 import DonorForm from '../components/blood/DonorForm';
 import DonorList from '../components/blood/DonorList';
 import { ErrorState, Loader, NotFound } from '../components/common/States';
+import { scrollToElement } from '../utils/smoothScroll';
 
 /** /blood-donors and /blood-donors/:group — donor directory search + registration form. */
 const BloodDonorsPage = () => {
@@ -47,7 +48,7 @@ const BloodDonorsPage = () => {
   useEffect(() => {
     if (location.hash) {
       const el = document.getElementById(location.hash.slice(1));
-      if (el) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80);
+      if (el) setTimeout(() => scrollToElement(el), 80);
     }
   }, [location.hash]);
 

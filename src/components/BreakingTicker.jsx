@@ -7,7 +7,7 @@ import { BreakingLink } from './Header/TopBar';
 /** Homepage "Breaking News" ticker (formerly "News Buzz"). Each item links to its story. */
 const BreakingTicker = () => {
   const { language, t } = useLanguage();
-  const { breaking } = useSite();
+  const { breaking, loading } = useSite();
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const n = breaking.length;
@@ -18,7 +18,8 @@ const BreakingTicker = () => {
     return () => clearInterval(id);
   }, [n, paused]);
 
-  if (!n) return null;
+  // reserve the ticker's height on the very first visit while site data loads (avoids a layout jump)
+  if (!n) return loading ? <div className="breaking-box breaking-skeleton skeleton" aria-hidden="true" /> : null;
   const item = breaking[index % n];
 
   return (

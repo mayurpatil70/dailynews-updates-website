@@ -70,6 +70,8 @@ const DEFAULT_SETTINGS = {
   adContactHi: 'अपने क्षेत्र की खबरें तथा उचित दरों में विज्ञापन ( प्रचार ) हेतु सम्पर्क करें',
   adContactEn: 'For news from your area and advertising (promotion) at reasonable rates, contact',
   donorForm: DEFAULT_DONOR_FORM,
+  // Admin overrides for menu items and section titles: { nav_home: { hi: '...', en: '...' }, ... }
+  labels: {},
 };
 
 const LONG_TEXT_KEYS = new Set(['privacyHi', 'privacyEn', 'termsHi', 'termsEn', 'disclaimerHi', 'disclaimerEn', 'advertiseHi', 'advertiseEn']);
@@ -86,12 +88,26 @@ const safeLink = (v, { pathOk = true } = {}) => {
   return null;
 };
 
+const LABEL_KEY = /^[A-Za-z][A-Za-z0-9_]{0,40}$/;
+function sanitizeLabels(value) {
+  const out = {};
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return out;
+  for (const [k, v] of Object.entries(value).slice(0, 300)) {
+    if (!LABEL_KEY.test(k) || !v || typeof v !== 'object') continue;
+    const hi = String(v.hi ?? '').trim().slice(0, 160);
+    const en = String(v.en ?? '').trim().slice(0, 160);
+    if (hi || en) out[k] = { hi, en };
+  }
+  return out;
+}
+
 function sanitizeSettings(input) {
   const out = {};
   for (const [key, value] of Object.entries(input || {})) {
     if (!(key in DEFAULT_SETTINGS)) continue;
     const def = DEFAULT_SETTINGS[key];
     if (key === 'donorForm') out[key] = sanitizeDonorForm(value);
+    else if (key === 'labels') out[key] = sanitizeLabels(value);
     else if (typeof def === 'boolean') out[key] = !!value;
     else if (key === 'fixedQuoteId') out[key] = value === null || value === '' ? null : Number(value) || null;
     else if (key === 'adPopupSeconds') out[key] = String(Math.min(30, Math.max(1, parseInt(value, 10) || 5)));
@@ -115,4 +131,4 @@ function sanitizeSettings(input) {
   return out;
 }
 
-module.exports = { DEFAULT_SETTINGS, PRIVATE_KEYS, sanitizeSettings, safeLink };
+module.exports = { DEFAULT_SETTINGS, PRIVATE_KEYS, sanitizeSettings, sanitizeLabels, safeLink };

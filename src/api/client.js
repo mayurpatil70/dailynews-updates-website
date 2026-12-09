@@ -56,6 +56,12 @@ export async function api(path, { method = 'GET', body, admin = false, signal } 
     }
     throw new ApiError(res.status, (data && data.error) || `Request failed (${res.status})`, data && data.details);
   }
+  // Admin saved / deleted something: tell the public site (this tab and every other open tab) to refresh now.
+  if (admin && method !== 'GET' && typeof window !== 'undefined') {
+    try {
+      window.dispatchEvent(new CustomEvent('soar-content-saved', { detail: { path, method } }));
+    } catch (e) {}
+  }
   return data;
 }
 

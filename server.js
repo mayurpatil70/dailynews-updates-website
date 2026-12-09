@@ -15,6 +15,7 @@ for (const file of ['.env.local', '.env']) {
 }
 
 const express = require('express');
+const compression = require('compression');
 const { handler } = require('./server/router');
 const { isBot } = require('./server/seo');
 
@@ -30,9 +31,10 @@ function createApp() {
     res.setHeader('Content-Security-Policy', "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'");
     next();
   });
+  app.use(compression());
   app.use(express.json({ limit: '8mb' }));
   app.use('/api', (req, res) => handler(req, res));
-  for (const file of ['/sitemap.xml', '/news-sitemap.xml', '/robots.txt', '/llms.txt']) app.get(file, (req, res) => handler(req, res));
+  for (const file of ['/sitemap.xml', '/news-sitemap.xml', '/robots.txt', '/llms.txt', '/.well-known/ard.json']) app.get(file, (req, res) => handler(req, res));
 
   // Link-preview bots (WhatsApp, Facebook, X…) and AI crawlers get a server-rendered page with the cover image.
   app.get(/^\/(?!api\/|static\/|.*\.[a-z0-9]+$).*/i, (req, res, next) => {
@@ -44,8 +46,20 @@ function createApp() {
 
   const buildDir = path.join(__dirname, 'build');
   if (fs.existsSync(buildDir)) {
-    app.use(express.static(buildDir, { index: false, maxAge: '1h' }));
-    app.get(/.*/, (req, res) => res.sendFile(path.join(buildDir, 'index.html')));
+    // Hashed bundles never change → cache for a year; everything else (index.html, logo…) revalidates.
+    app.use(
+      express.static(buildDir, {
+        index: false,
+        setHeaders: (res, file) => {
+          if (file.includes(`${path.sep}static${path.sep}`)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+          else res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
+        },
+      })
+    );
+    app.get(/.*/, (req, res) => {
+      res.setHeader('Cache-Control', 'no-cache');
+      res.sendFile(path.join(buildDir, 'index.html'));
+    });
   }
   return app;
 }

@@ -35,7 +35,45 @@
   <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- Fonts load without blocking the first paint (system fonts show until they arrive). -->
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap">
+  <link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Mukta:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet"></noscript>
+  <link rel="ard" type="application/json" href="/.well-known/ard.json">
+  <script>
+    // Start loading the site data in parallel with the JavaScript bundle; src/api/cache.js picks these up.
+    (function () {
+      var p = location.pathname;
+      if (p === '/admin' || p.indexOf('/admin/') === 0 || !window.fetch) return;
+      var get = function (u) {
+        return fetch(u, { headers: { Accept: 'application/json' } }).then(function (r) {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.json();
+        });
+      };
+      var pre = (window.__SOAR_PRELOAD__ = {});
+      var list = ['/api/bootstrap', '/api/ads'];
+      if (p === '/') list.push('/api/home');
+      list.forEach(function (u) {
+        pre[u] = get(u);
+        pre[u].catch(function () {});
+      });
+      // Warm the first slider / lead story image as soon as the data arrives (it is the largest paint).
+      if (p === '/') {
+        Promise.all([pre['/api/ads'], pre['/api/home']]).then(function (r) {
+          var ads = r[0] || [], home = r[1] || {}, urls = [];
+          for (var i = 0; i < ads.length; i++) if (ads[i].top_slider && ads[i].image_url) { urls.push(ads[i].image_url); break; }
+          var lead = home.latest && home.latest[0];
+          if (lead && lead.image_url) urls.push(lead.image_url);
+          urls.forEach(function (u) {
+            var l = document.createElement('link');
+            l.rel = 'preload'; l.as = 'image'; l.href = u; l.setAttribute('fetchpriority', 'high');
+            document.head.appendChild(l);
+          });
+        }).catch(function () {});
+      }
+    })();
+  </script>
   <script type="application/ld+json">
     {
       "@context": "https://schema.org",

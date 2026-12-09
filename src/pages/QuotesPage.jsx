@@ -8,7 +8,7 @@ import { pick } from '../utils/format';
 import QuoteWidget from '../components/QuoteWidget';
 import SectionHeader from '../components/SectionHeader';
 import AdBanner from '../components/ads/AdBanner';
-import { Loader } from '../components/common/States';
+import { SkeletonCards } from '../components/common/States';
 
 /** /aaj-ka-vichar — today's thought + archive of previous thoughts. */
 const QuotesPage = () => {
@@ -29,7 +29,7 @@ const QuotesPage = () => {
       <QuoteWidget showLink={false} as="h1" />
       <div className="my-4"><AdBanner slot="quotes" /></div>
       <SectionHeader title={t('previousQuotes')} icon="bi-journal-richtext" />
-      {loading && <Loader />}
+      {loading && <SkeletonCards count={6} />}
       <div className="row g-3" data-testid="quotes-archive">
         {others.map((q) => (
           <div className="col-md-6 col-lg-4" key={q.id}>
